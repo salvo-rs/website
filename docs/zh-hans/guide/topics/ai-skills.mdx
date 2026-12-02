@@ -1,6 +1,6 @@
 # AI Skills
 
-[Salvo Skills](https://github.com/salvo-rs/salvo-skills) 是一套为 Salvo Web 框架设计的 27 个专业 AI 代理技能集合。这些技能遵循 [Agent Skills](https://agent-skills.github.io/) 开放标准, 帮助 AI 编程助手更准确高效地理解和生成 Salvo 代码。
+[Salvo Skills](https://github.com/salvo-rs/salvo-skills) 是一套为 Salvo Web 框架设计的 28 个专业 AI 代理技能集合。这些技能遵循 [Agent Skills](https://agent-skills.github.io/) 开放标准, 帮助 AI 编程助手更准确高效地理解和生成 Salvo 代码。
 
 ## 什么是 AI Skills?
 
@@ -10,11 +10,11 @@ AI Skills 是结构化的知识模块, 为 AI 编程助手提供深度的框架�
 - 理解 Salvo 的架构和约定 (如 `#[handler]` 宏、Router、Depot 等)
 - 提供路由、中间件、认证、WebSocket 等主题的上下文指导
 
-## 可用技能 (共 27 个)
+## 可用技能 (共 28 个)
 
 | 类别 | 技能 |
 | --- | --- |
-| **核心框架** | `salvo-basic-app`, `salvo-routing`, `salvo-middleware`, `salvo-error-handling` |
+| **核心框架** | `salvo-basic-app`, `salvo-routing`, `salvo-path-syntax`, `salvo-middleware`, `salvo-error-handling` |
 | **数据处理** | `salvo-data-extraction`, `salvo-database`, `salvo-file-handling`, `salvo-static-files`, `salvo-caching` |
 | **安全** | `salvo-auth`, `salvo-session`, `salvo-csrf`, `salvo-cors`, `salvo-rate-limiter`, `salvo-tls-acme` |
 | **实时通信** | `salvo-realtime`, `salvo-websocket`, `salvo-sse` |
@@ -29,7 +29,8 @@ AI Skills 是结构化的知识模块, 为 AI 编程助手提供深度的框架�
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .claude/skills/
+mkdir -p .claude/skills/
+cp -R salvo-skills/salvo-*/ .claude/skills/
 ```
 
 Claude Code 在处理你的 Salvo 项目时会自动加载这些技能。
@@ -40,7 +41,8 @@ Claude Code 在处理你的 Salvo 项目时会自动加载这些技能。
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .github/skills/
+mkdir -p .github/skills/
+cp -R salvo-skills/salvo-*/ .github/skills/
 ```
 
 2. 在 VS Code 设置中启用代理技能:
@@ -72,7 +74,8 @@ Read and follow the skill files in .cursor/skills/ directory for Salvo framework
 3. 复制技能文件:
 
 ```bash
-cp -r salvo-skills/skills .cursor/skills/
+mkdir -p .cursor/skills/
+cp -R salvo-skills/salvo-*/ .cursor/skills/
 ```
 
 Cursor 在生成 Salvo 相关代码时会参考这些技能文件。
@@ -96,7 +99,8 @@ Read and follow the skill files in .windsurf/skills/ directory for Salvo framewo
 3. 复制技能文件:
 
 ```bash
-cp -r salvo-skills/skills .windsurf/skills/
+mkdir -p .windsurf/skills/
+cp -R salvo-skills/salvo-*/ .windsurf/skills/
 ```
 
 ### 其他 AI 工具
@@ -104,7 +108,7 @@ cp -r salvo-skills/skills .windsurf/skills/
 对于任何支持自定义指令或上下文文件的 AI 编程助手, 你可以:
 
 1. 克隆仓库: `git clone https://github.com/salvo-rs/salvo-skills.git`
-2. 将 `skills/` 文件夹放置到你的项目目录中
+2. 将包含 `SKILL.md` 的 `salvo-*` 目录复制到工具的技能目录。
 3. 配置你的 AI 工具引用这些文件作为上下文
 
 ## 相关链接
