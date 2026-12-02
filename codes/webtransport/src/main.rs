@@ -49,7 +49,8 @@ async fn connect(req: &mut Request) -> Result<(), salvo::Error> {
     let session = req.web_transport_mut().await.unwrap();
     let session_id = session.session_id();
 
-    // This will open a bidirectional stream and send a message to the client right after connecting!
+    // This will open a bidirectional stream and send a message to the client right after
+    // connecting!
     let stream = session.open_bi(session_id).await?;
     let mut datagram_reader = session.datagram_reader();
     let mut datagram_sender = session.datagram_sender();
@@ -57,6 +58,10 @@ async fn connect(req: &mut Request) -> Result<(), salvo::Error> {
     tokio::spawn(async move {
         log_result!(open_bidi_test(stream).await);
     });
+    // A pending accept may already own a stream while it waits for its first frame.
+    // Other events must not drop that accept or start reading from a different stream.
+    let accepting_bi = session.accept_bi();
+    pin!(accepting_bi);
     loop {
         tokio::select! {
             datagram = datagram_reader.read_datagram() => {
@@ -72,19 +77,18 @@ async fn connect(req: &mut Request) -> Result<(), salvo::Error> {
                 datagram_sender.send_datagram(datagram)?;
             }
             uni_stream = session.accept_uni() => {
-                let (id, stream) = uni_stream?.unwrap();
+                let Some((id, stream)) = uni_stream? else { break };
 
                 let send = session.open_uni(id).await?;
                 tokio::spawn( async move { log_result!(echo_stream(send, stream).await); });
             }
-            stream = session.accept_bi() => {
-                if let Some(webtransport::server::AcceptedBi::BidiStream(_, stream)) = stream? {
+            stream = &mut accepting_bi => {
+                let Some(stream) = stream? else { break };
+                if let webtransport::server::AcceptedBi::BidiStream(_, stream) = stream {
                     let (send, recv) = salvo::proto::quic::BidiStream::split(stream);
                     tokio::spawn( async move { log_result!(echo_stream(send, recv).await); });
                 }
-            }
-            else => {
-                break
+                accepting_bi.set(session.accept_bi());
             }
         }
     }
