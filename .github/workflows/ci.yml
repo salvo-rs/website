@@ -31,3 +31,16 @@ jobs:
       - name: cargo check
         working-directory: codes
         run: cargo check --workspace
+
+      - name: Check the quick-start examples as standalone projects
+        run: |
+          project="$RUNNER_TEMP/hello"
+          mkdir -p "$project/src"
+          for example in hello hello-h3; do
+            cp "codes/$example/Cargo.toml" "$project/Cargo.toml"
+            cp "codes/$example/src/main.rs" "$project/src/main.rs"
+            if [ "$example" = hello-h3 ]; then
+              (cd "$project" && sh "$GITHUB_WORKSPACE/codes/hello-h3/generate-local-cert.sh")
+            fi
+            cargo check --manifest-path "$project/Cargo.toml"
+          done

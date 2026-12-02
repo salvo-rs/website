@@ -1,12 +1,11 @@
 [package]
 name = "example-hello"
-version.workspace = true
-edition.workspace = true
-publish.workspace = true
-rust-version.workspace = true
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
 
 [dependencies]
-salvo = { workspace = true }
-tokio = { workspace = true, features = ["macros"] }
-tracing.workspace = true
-tracing-subscriber.workspace = true
+salvo = "1.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tracing-subscriber = "0.3"

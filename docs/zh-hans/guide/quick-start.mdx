@@ -3,7 +3,7 @@ import { Tab, Tabs } from '@rspress/core/theme';
 # 快速开始
 
 ## 安装 Rust
-如果你还没有安装 Rust, 你可以使用官方提供的 (`rustup`)[https://doc.rust-lang.org/book/ch01-01-installation.html] 安装 Rust. 
+如果你还没有安装 Rust, 你可以使用官方提供的 [`rustup`](https://doc.rust-lang.org/book/ch01-01-installation.html) 安装 Rust.
 
 :::tip
 当前 Salvo 支持的最低 Rust 版本为 1.94. 运行 `rustup update` 确认您已经安装了符合要求的 Rust.
@@ -15,9 +15,10 @@ import { Tab, Tabs } from '@rspress/core/theme';
 
 ```bash
 cargo new hello --bin
+cd hello
 ```
 
-添加依赖项到 `Cargo.toml`
+将 `Cargo.toml` 的内容替换为下面的清单。
 
 ```toml file="<root>/codes/hello/Cargo.toml"
 ```
@@ -74,6 +75,11 @@ cargo new hello --bin
 据说 HTTP3 身轻如燕，多少程序员思而不得，这回，Salvo 就帮大家实现愿望，让大家轻松享受到 HTTP3 带来的美妙服务！
 
 首先在 `Cargo.toml` 中启用 HTTP3 功能, 然后把 `main.rs` 改成这样：
+在项目目录中使用 OpenSSL 生成本地开发证书。
+
+```sh file="<root>/codes/hello-h3/generate-local-cert.sh"
+```
+
 <Tabs>
   <Tab label="main.rs">
   ```rust file="<root>/codes/hello-h3/src/main.rs"

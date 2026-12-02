@@ -3,7 +3,7 @@ import { Tab, Tabs } from '@rspress/core/theme';
 # Guida Rapida
 
 ## Installa Rust
-Se non hai ancora installato Rust, puoi utilizzare lo strumento ufficiale (`rustup`)[https://doc.rust-lang.org/book/ch01-01-installation.html] per installare Rust.
+Se non hai ancora installato Rust, puoi utilizzare lo strumento ufficiale [`rustup`](https://doc.rust-lang.org/book/ch01-01-installation.html) per installare Rust.
 
 :::tip
 La versione minima di Rust supportata da Salvo è la 1.94. Esegui `rustup update` per assicurarti di avere una versione compatibile di Rust installata.
@@ -15,9 +15,10 @@ Crea un nuovo progetto:
 
 ```bash
 cargo new hello --bin
+cd hello
 ```
 
-Aggiungi le dipendenze al file `Cargo.toml`:
+Sostituisci il contenuto di `Cargo.toml` con il seguente manifesto.
 
 ```toml file="<root>/codes/hello/Cargo.toml"
 ```
@@ -74,6 +75,11 @@ Qui, `hello_world` è un `Handler` utilizzato per elaborare le richieste degli u
 Si dice che HTTP3 sia agile come una rondine, un sogno che molti programmatori hanno desiderato ma non hanno potuto realizzare. Questa volta, Salvo lo rende possibile, permettendo a tutti di godere senza sforzo dei meravigliosi servizi offerti da HTTP3!
 
 Prima, abilita la funzionalità HTTP3 in `Cargo.toml`, quindi modifica `main.rs` come segue:
+
+Dalla directory del progetto, genera un certificato di sviluppo locale con OpenSSL.
+
+```sh file="<root>/codes/hello-h3/generate-local-cert.sh"
+```
 
 <Tabs>
   <Tab label="main.rs">

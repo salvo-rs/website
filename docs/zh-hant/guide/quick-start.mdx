@@ -15,9 +15,10 @@ import { Tab, Tabs } from '@rspress/core/theme';
 
 ```bash
 cargo new hello --bin
+cd hello
 ```
 
-將相依項目加入 `Cargo.toml`：
+將 `Cargo.toml` 的內容替換為以下清單。
 
 ```toml file="<root>/codes/hello/Cargo.toml"
 ```
@@ -74,6 +75,11 @@ cargo new hello --bin
 據說 HTTP3 身輕如燕，令眾多程式設計師心嚮往之，如今 Salvo 助您實現願望，輕鬆享受 HTTP3 帶來的絕佳服務！
 
 首先在 `Cargo.toml` 中啟用 HTTP3 功能，然後將 `main.rs` 修改如下：
+
+在專案目錄中使用 OpenSSL 產生本機開發用憑證。
+
+```sh file="<root>/codes/hello-h3/generate-local-cert.sh"
+```
 
 <Tabs>
   <Tab label="main.rs">
