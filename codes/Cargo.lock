@@ -2181,7 +2181,6 @@ version = "0.1.0"
 dependencies = [
  "salvo",
  "tokio",
- "tracing",
  "tracing-subscriber",
 ]
 
@@ -2191,7 +2190,6 @@ version = "0.1.0"
 dependencies = [
  "salvo",
  "tokio",
- "tracing",
  "tracing-subscriber",
 ]
 
