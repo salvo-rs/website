@@ -1,6 +1,6 @@
 # AI Skills
 
-[Salvo Skills](https://github.com/salvo-rs/salvo-skills) は、Salvo Web フレームワーク向けに設計された 27 個の専門 AI エージェントスキルのコレクションです。これらのスキルは [Agent Skills](https://agent-skills.github.io/) オープンスタンダードに準拠しており、AI コーディングアシスタントが Salvo コードをより正確かつ効率的に理解・生成できるようサポートします。
+[Salvo Skills](https://github.com/salvo-rs/salvo-skills) は、Salvo Web フレームワーク向けに設計された 28 個の専門 AI エージェントスキルのコレクションです。これらのスキルは [Agent Skills](https://agent-skills.github.io/) オープンスタンダードに準拠しており、AI コーディングアシスタントが Salvo コードをより正確かつ効率的に理解・生成できるようサポートします。
 
 ## AI Skills とは?
 
@@ -10,11 +10,11 @@ AI Skills は構造化されたナレッジモジュールで、AI コーディ�
 - Salvo のアーキテクチャと規約の理解 (例: `#[handler]` マクロ、Router、Depot)
 - ルーティング、ミドルウェア、認証、WebSocket などのトピックに関するコンテキストガイダンス
 
-## 利用可能なスキル (全 27 個)
+## 利用可能なスキル (全 28 個)
 
 | カテゴリ | スキル |
 | --- | --- |
-| **コアフレームワーク** | `salvo-basic-app`, `salvo-routing`, `salvo-middleware`, `salvo-error-handling` |
+| **コアフレームワーク** | `salvo-basic-app`, `salvo-routing`, `salvo-path-syntax`, `salvo-middleware`, `salvo-error-handling` |
 | **データ処理** | `salvo-data-extraction`, `salvo-database`, `salvo-file-handling`, `salvo-static-files`, `salvo-caching` |
 | **セキュリティ** | `salvo-auth`, `salvo-session`, `salvo-csrf`, `salvo-cors`, `salvo-rate-limiter`, `salvo-tls-acme` |
 | **リアルタイム** | `salvo-realtime`, `salvo-websocket`, `salvo-sse` |
@@ -29,7 +29,8 @@ AI Skills は構造化されたナレッジモジュールで、AI コーディ�
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .claude/skills/
+mkdir -p .claude/skills/
+cp -R salvo-skills/salvo-*/ .claude/skills/
 ```
 
 Claude Code は Salvo プロジェクトで作業する際にスキルを自動的にロードします。
@@ -40,7 +41,8 @@ Claude Code は Salvo プロジェクトで作業する際にスキルを自動�
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .github/skills/
+mkdir -p .github/skills/
+cp -R salvo-skills/salvo-*/ .github/skills/
 ```
 
 2. VS Code の設定でエージェントスキルを有効にします:
@@ -72,7 +74,8 @@ Read and follow the skill files in .cursor/skills/ directory for Salvo framework
 3. スキルファイルをコピーします:
 
 ```bash
-cp -r salvo-skills/skills .cursor/skills/
+mkdir -p .cursor/skills/
+cp -R salvo-skills/salvo-*/ .cursor/skills/
 ```
 
 Cursor は Salvo 関連のコードを生成する際にこれらのスキルファイルを参照します。
@@ -96,7 +99,8 @@ Read and follow the skill files in .windsurf/skills/ directory for Salvo framewo
 3. スキルファイルをコピーします:
 
 ```bash
-cp -r salvo-skills/skills .windsurf/skills/
+mkdir -p .windsurf/skills/
+cp -R salvo-skills/salvo-*/ .windsurf/skills/
 ```
 
 ### その他の AI ツール
@@ -104,7 +108,7 @@ cp -r salvo-skills/skills .windsurf/skills/
 カスタム指示やコンテキストファイルをサポートする AI コーディングアシスタントであれば、以下の手順で利用できます:
 
 1. リポジトリをクローン: `git clone https://github.com/salvo-rs/salvo-skills.git`
-2. `skills/` フォルダをプロジェクトディレクトリに配置
+2. `SKILL.md` を含む `salvo-*` ディレクトリをツールのスキルディレクトリにコピーします。
 3. AI ツールでこれらのファイルをコンテキストとして参照するよう設定
 
 ## 関連リンク

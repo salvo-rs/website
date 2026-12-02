@@ -1,6 +1,6 @@
 # AI Skills
 
-[Salvo Skills](https://github.com/salvo-rs/salvo-skills) est une collection de 27 compétences spécialisées d'agents IA conçues pour le framework web Salvo. Ces compétences suivent le standard ouvert [Agent Skills](https://agent-skills.github.io/) et aident les assistants de programmation IA à comprendre et générer du code Salvo de manière plus précise et efficace.
+[Salvo Skills](https://github.com/salvo-rs/salvo-skills) est une collection de 28 compétences spécialisées d'agents IA conçues pour le framework web Salvo. Ces compétences suivent le standard ouvert [Agent Skills](https://agent-skills.github.io/) et aident les assistants de programmation IA à comprendre et générer du code Salvo de manière plus précise et efficace.
 
 ## Que sont les AI Skills ?
 
@@ -10,11 +10,11 @@ Les AI Skills sont des modules de connaissances structurés qui fournissent aux 
 - Comprendre l'architecture et les conventions de Salvo (par exemple, la macro `#[handler]`, Router, Depot)
 - Fournir des conseils contextuels sur le routage, les middlewares, l'authentification, WebSocket et plus encore
 
-## Compétences disponibles (27 au total)
+## Compétences disponibles (28 au total)
 
 | Catégorie | Compétences |
 | --- | --- |
-| **Framework principal** | `salvo-basic-app`, `salvo-routing`, `salvo-middleware`, `salvo-error-handling` |
+| **Framework principal** | `salvo-basic-app`, `salvo-routing`, `salvo-path-syntax`, `salvo-middleware`, `salvo-error-handling` |
 | **Gestion des données** | `salvo-data-extraction`, `salvo-database`, `salvo-file-handling`, `salvo-static-files`, `salvo-caching` |
 | **Sécurité** | `salvo-auth`, `salvo-session`, `salvo-csrf`, `salvo-cors`, `salvo-rate-limiter`, `salvo-tls-acme` |
 | **Temps réel** | `salvo-realtime`, `salvo-websocket`, `salvo-sse` |
@@ -29,7 +29,8 @@ Copiez les compétences dans le répertoire `.claude/skills/` de votre projet :
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .claude/skills/
+mkdir -p .claude/skills/
+cp -R salvo-skills/salvo-*/ .claude/skills/
 ```
 
 Claude Code charge automatiquement les compétences lorsqu'il travaille avec votre projet Salvo.
@@ -40,7 +41,8 @@ Claude Code charge automatiquement les compétences lorsqu'il travaille avec vot
 
 ```bash
 git clone https://github.com/salvo-rs/salvo-skills.git
-cp -r salvo-skills/skills .github/skills/
+mkdir -p .github/skills/
+cp -R salvo-skills/salvo-*/ .github/skills/
 ```
 
 2. Activez les compétences d'agent dans les paramètres de VS Code :
@@ -72,7 +74,8 @@ Read and follow the skill files in .cursor/skills/ directory for Salvo framework
 3. Copiez les fichiers de compétences :
 
 ```bash
-cp -r salvo-skills/skills .cursor/skills/
+mkdir -p .cursor/skills/
+cp -R salvo-skills/salvo-*/ .cursor/skills/
 ```
 
 Cursor référencera ces fichiers lors de la génération de code lié à Salvo.
@@ -96,7 +99,8 @@ Read and follow the skill files in .windsurf/skills/ directory for Salvo framewo
 3. Copiez les fichiers de compétences :
 
 ```bash
-cp -r salvo-skills/skills .windsurf/skills/
+mkdir -p .windsurf/skills/
+cp -R salvo-skills/salvo-*/ .windsurf/skills/
 ```
 
 ### Autres outils IA
@@ -104,7 +108,7 @@ cp -r salvo-skills/skills .windsurf/skills/
 Pour tout assistant de programmation IA supportant des instructions personnalisées ou des fichiers de contexte :
 
 1. Clonez le dépôt : `git clone https://github.com/salvo-rs/salvo-skills.git`
-2. Placez le dossier `skills/` dans le répertoire de votre projet
+2. Copiez les répertoires `salvo-*` contenant un fichier `SKILL.md` dans le répertoire de compétences de votre outil.
 3. Configurez votre outil IA pour référencer ces fichiers comme contexte
 
 ## Liens
