@@ -25,30 +25,7 @@ Salvo 框架提供了对 WebTransport 的内置支持，允许开发者轻松构
 
 ### 简单示例
 
-下面是一个使用 Salvo 实现 WebTransport 服务器的简化示例：
-
-```rust
-#[handler]
-async fn connect(req: &mut Request) -> Result<(), salvo::Error> {
-    let session = req.web_transport_mut().await.unwrap();
-    
-    // 处理数据报文
-    if let Ok(Some((_, datagram))) = session.accept_datagram().await {
-        // 处理接收到的数据报文
-        let mut resp = BytesMut::from(&b"Response: "[..]);
-        resp.put(datagram);
-        session.send_datagram(resp.freeze())?;
-    }
-    
-    // 处理双向流
-    if let Ok(Some(webtransport::server::AcceptedBi::BidiStream(_, stream))) = session.accept_bi().await {
-        let (send, recv) = salvo::proto::quic::BidiStream::split(stream);
-        // 处理双向流数据
-    }
-    
-    Ok(())
-}
-```
+可以从[可运行的 WebTransport 示例](https://github.com/salvo-rs/website/tree/main/codes/webtransport)入手，里面有 Salvo 服务端和浏览器客户端。`connect` 处理函数通过 `req.web_transport_mut().await` 获取会话，用 `session.datagram_reader()` 返回的读取器接收数据报，用 `session.datagram_sender()` 返回的发送器发送数据报。
 
 ### 配置与启动
 
