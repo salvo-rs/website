@@ -27,16 +27,11 @@ This project contains the following main directories:
 - `utils`: Utility script directory, various scripts for assisting document generation and maintenance
 - `codes`: Sample code in the Salvo library repository, copied directly from the Salvo main repository
 
-## Tool script description
-pnpm run utils/tool ​​name Run tool
-1. Convert sample code (such as .rs files) to .mdx format
-2. Replace Salvo and other third-party library dependencies in cargo.toml with specific version numbers
-- `pnpm run utils/translation_tool`: Translation tool,
-1. Set the environment variable `OPENAI_API_KEY` Currently using deepseek V3 for translation.
-2. The md5 of the translation file will be used as a comment and attached to the translated document, and the translated document will be skipped during translation.
-Please check the tool notes before using the tool
+## Translating documentation
 
-After using the translation tool, please check that the page rendering is as expected and there are no errors
+Run `pnpm translate` with one of `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` or `OPENAI_API_KEY`. This sends source pages to the selected provider. Review the resulting diff and preview the site before committing.
+
+`utils/locales.json` lists the source language for each generated locale. Existing pages without a trailing source digest are treated as manually maintained. Remove the marker to protect a page from regeneration. A failed translation or an edit during translation makes the command exit unsuccessfully. Run `pnpm test:utils` for offline tests.
 
 ## Development Guide
 

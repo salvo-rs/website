@@ -27,15 +27,11 @@ pnpm install
 - `utils`: 实用工具脚本目录，用于辅助文档生成和维护的各种脚本
 - `codes`: Salvo 库仓库中的示例代码，直接从 Salvo 主仓库复制而来
 
-## 工具脚本说明
-pnpm run utils/工具名称 运行工具
-- `pnpm run utils/files2md`: 将所有mdx文件转换为成一个 md 文件（为llm生成长上下文使用）
-- `pnpm run utils/translation_tool`: 翻译工具，
-  1.设置环境变量 `OPENAI_API_KEY` 目前使用deepseek V3 进行翻译。
-  2. 会根据翻译文件的 md5 作为注释，附加到翻译后的文档中，翻译时跳过已翻译的文档。
+## 翻译文档
 
-使用工具前请查看工具注释
-使用翻译工具后请检查，页面渲染符合预期，无报错
+设置 `MOONSHOT_API_KEY`、`DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY` 之一，执行 `pnpm translate`。脚本会向所选服务发送源文档，提交前请检查差异并预览页面。
+
+`utils/locales.json` 指定各语言的翻译来源。脚本会保留没有末尾摘要标记的已有文档。删除标记即可转为人工维护。翻译失败或翻译期间文件发生变化时，命令会返回非零退出码。执行 `pnpm test:utils` 可离线运行测试。
 
 ## 开发指南
 
