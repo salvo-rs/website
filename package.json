@@ -7,6 +7,8 @@
     "build": "rspress build",
     "dev": "rspress dev",
     "format": "prettier --write .",
+    "translate": "node utils/translate.js",
+    "test:utils": "node --test utils/translate-files.test.js",
     "preview": "rspress preview",
     "test": "rstest",
     "test:browser": "rstest --config=rstest.browser.config.mts"

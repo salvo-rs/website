@@ -1,3 +1,4 @@
+import locales from './utils/locales.json';
 import { defineConfig } from '@rspress/core';
 import { pluginOpenGraph } from 'rsbuild-plugin-open-graph';
 
@@ -23,68 +24,12 @@ export default defineConfig({
   lang: 'en',
   // Site level i18n config. Theme text (pagination, outline, search, ...) is
   // configured in i18n.json, keyed by the same `lang` values.
-  locales: [
-    {
-      lang: 'en',
-      label: 'English',
-      title: 'Salvo - A perfect web framework written in Rust',
-      description: 'Salvo - A perfect web framework written in Rust',
-    },
-    {
-      lang: 'zh-hans',
-      label: '简体中文',
-      title: 'Salvo - 完美的 Rust Web 框架',
-      description: 'Salvo - 完美的 Rust Web 框架',
-    },
-    {
-      lang: 'zh-hant',
-      label: '繁體中文',
-      title: 'Salvo - 完美的 Rust Web 框架',
-      description: 'Salvo - 完美的 Rust Web 框架',
-    },
-    {
-      lang: 'fr',
-      label: 'Français',
-      title: 'Salvo - Un framework web parfait écrit en Rust',
-      description: 'Salvo - Un framework web parfait écrit en Rust',
-    },
-    {
-      lang: 'es',
-      label: 'Español',
-      title: 'Salvo - Un framework web perfecto escrito en Rust',
-      description: 'Salvo - Un framework web perfecto escrito en Rust',
-    },
-    {
-      lang: 'ja',
-      label: '日本語',
-      title: 'Salvo - Rustで書かれた完璧なウェブフレームワーク',
-      description: 'Salvo - Rustで書かれた完璧なウェブフレームワーク',
-    },
-    {
-      lang: 'de',
-      label: 'Deutsch',
-      title: 'Salvo - Ein perfektes Web-Framework, geschrieben in Rust',
-      description: 'Salvo - Ein perfektes Web-Framework, geschrieben in Rust',
-    },
-    // {
-    //   lang: 'ru',
-    //   label: 'Русский',
-    //   title: 'Salvo - Идеальный веб-фреймворк, написанный на Rust',
-    //   description: 'Salvo - Идеальный веб-фреймворк, написанный на Rust',
-    // },
-    {
-      lang: 'pt',
-      label: 'Português',
-      title: 'Salvo - Um framework web perfeito escrito em Rust',
-      description: 'Salvo - Um framework web perfeito escrito em Rust',
-    },
-    {
-      lang: 'it',
-      label: 'Italiano',
-      title: 'Salvo - Un framework web perfetto scritto in Rust',
-      description: 'Salvo - Un framework web perfetto scritto in Rust',
-    },
-  ],
+  locales: locales.map(({ lang, label, title }) => ({
+    lang,
+    label,
+    title,
+    description: title,
+  })),
   icon: '/images/icons/icon.png',
   logo: {
     light: '/images/icons/icon.png',
