@@ -25,30 +25,7 @@ El framework Salvo proporciona soporte integrado para WebTransport, permitiendo 
 
 ### Ejemplo Sencillo
 
-A continuación se muestra un ejemplo simplificado de implementación de un servidor WebTransport usando Salvo:
-
-```rust
-#[handler]
-async fn connect(req: &mut Request) -> Result<(), salvo::Error> {
-    let session = req.web_transport_mut().await.unwrap();
-    
-    // Manejar datagramas
-    if let Ok(Some((_, datagram))) = session.accept_datagram().await {
-        // Procesar datagrama recibido
-        let mut resp = BytesMut::from(&b"Response: "[..]);
-        resp.put(datagram);
-        session.send_datagram(resp.freeze())?;
-    }
-    
-    // Manejar flujos bidireccionales
-    if let Ok(Some(webtransport::server::AcceptedBi::BidiStream(_, stream))) = session.accept_bi().await {
-        let (send, recv) = salvo::proto::quic::BidiStream::split(stream);
-        // Procesar datos del flujo bidireccional
-    }
-    
-    Ok(())
-}
-```
+Empieza con el [ejemplo ejecutable de WebTransport](https://github.com/salvo-rs/website/tree/main/codes/webtransport), que incluye un servidor Salvo y un cliente para el navegador. El manejador `connect` obtiene la sesión con `req.web_transport_mut().await`. Para recibir datagramas usa el lector que devuelve `session.datagram_reader()`, y para enviarlos usa el emisor que devuelve `session.datagram_sender()`.
 
 ### Configuración e Inicio
 
