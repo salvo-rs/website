@@ -1,10 +1,8 @@
 ---
 pageType: home
+description: Salvo 是由普通异步函数组成的 Rust Web 框架。用几段简短的程序了解路由、中间件、OpenAPI、HTTP/3 和测试。
 
 hero:
-  badge:
-    text: 2.0.0-rc.3
-    link: https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3
   name: Salvo
   text: 简单直接的 Rust Web 框架
   tagline: 写一个异步函数就是 Handler，把它挂到 Router 上就是中间件。OpenAPI、TLS、HTTP/3 和 WebSocket 都只需启用一个 Cargo Feature。
@@ -15,26 +13,47 @@ hero:
     - theme: alt
       text: 速查表
       link: /guide/cheatsheet
-features:
-  - title: Handler 就是函数
-    details: 需要哪些参数就写哪些，顺序随意。可以返回字符串、JSON、Result，或者自己的类型。
-    link: /guide/concepts/handler
-  - title: Router 是一棵树
-    details: 路由可以无限嵌套，中间件可以挂在任意分支上。路径参数写作 {id}。
-    link: /guide/concepts/router
-  - title: 从类型生成 OpenAPI
-    details: 参数、请求体和响应的文档都来自函数签名，内置四种文档界面。
-    link: /guide/features/openapi
-  - title: HTTP/1、HTTP/2 与 HTTP/3
-    details: 证书可以来自文件，也可以自动向 Let's Encrypt 申请。QUIC 与 TCP 共用一个服务器，支持 WebTransport。
-    link: /guide/topics/tls-and-http3
-  - title: 自带常用中间件
-    details: 认证、Session、CORS、限流、缓存、压缩、静态文件、反向代理和链路追踪。
-    link: /guide/features/
-  - title: 为 AI 准备
-    details: 每个页面都有 Markdown 版本，由 llms.txt 索引，所有 Rust 代码都用当前版本编译过。
-    link: /guide/ai
 ---
+
+## 路由是一棵树，中间件是树上的环
+
+动画画的就是这段程序：请求先穿过用 `hoop` 挂上的中间件，再沿着树找到匹配的 Handler，响应按原路返回。中间件也是普通函数，返回错误，请求就到此为止。
+
+[Router](/guide/concepts/router) 与[中间件](/guide/concepts/middleware)
+
+```rust
+#[handler]
+async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), StatusError> {
+    let user = find_user(req).await.ok_or_else(StatusError::unauthorized)?;
+    depot.insert_typed(user);
+    Ok(())
+}
+
+fn app() -> Router {
+    Router::new()
+        .hoop(Logger::new())
+        .hoop(max_concurrency(100))
+        .hoop(require_login)
+        .push(
+            Router::with_path("articles")
+                .get(list_articles)
+                .post(create_article)
+                .push(
+                    Router::with_path("{id:num}")
+                        .get(show_article)
+                        .delete(delete_article),
+                ),
+        )
+        .push(Router::with_path("chat").get(chat))
+        .push(Router::with_path("files/{**path}").get(StaticDir::new(["files"])))
+}
+```
+
+## 函数签名就是接口文档
+
+参数、请求体和响应直接从函数签名进入 OpenAPI 文档，不用再单独维护一份描述。Swagger UI、Scalar、RapiDoc 和 ReDoc 都已内置。
+
+[OpenAPI](/guide/features/openapi) 与 [Schema](/guide/features/openapi-schema)
 
 ```rust title="src/main.rs"
 use salvo::oapi::extract::PathParam;
@@ -58,4 +77,68 @@ async fn main() {
     let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
     Server::new(acceptor).serve(router).await;
 }
+```
+
+## 一个 Listener，搞定证书和 HTTP/3
+
+`acme` 向 Let's Encrypt 申请证书并自动续期，`quinn` 在同一端口上提供 HTTP/3，前面不需要再放一层代理。
+
+[TLS 与 HTTP/3](/guide/topics/tls-and-http3)
+
+```rust
+let acceptor = TcpListener::new("0.0.0.0:443")
+    .acme()
+    .add_domain("example.com")
+    .cache_path("/var/lib/app/acme")
+    .quinn("0.0.0.0:443")
+    .bind()
+    .await;
+Server::new(acceptor).serve(app()).await;
+```
+
+## 测试不需要端口
+
+`TestClient` 在内存中把请求发给整个应用，中间件也会照常执行。
+
+[测试](/guide/topics/testing)
+
+```rust
+use salvo::test::{ResponseExt, TestClient};
+
+#[tokio::test]
+async fn visitors_cannot_read_articles() {
+    let service = Service::new(app());
+    let mut res = TestClient::get("http://localhost/articles")
+        .add_header("accept", "application/json", true)
+        .send(&service)
+        .await;
+
+    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
+    assert!(res.take_string().await.unwrap().contains("Unauthorized"));
+}
+```
+
+## 常用的功能都已内置
+
+每一项都是一个 Cargo Feature，需要时再启用。完整列表见 [Cargo Feature](/guide/cargo-features)。
+
+- **安全** [JWT](/guide/features/jwt-auth)、[Basic 认证](/guide/features/basic-auth)、[Session](/guide/features/session)、[CSRF](/guide/features/csrf)、[CORS](/guide/features/cors)
+- **流量** [限流](/guide/features/rate-limiter)、[并发限制](/guide/features/concurrency-limiter)、[超时](/guide/features/timeout)、[请求体大小](/guide/features/size-limiter)
+- **性能** [响应缓存](/guide/features/cache)、[ETag](/guide/features/caching-headers)、[压缩](/guide/features/compression)
+- **实时** [服务器推送](/guide/features/sse)、[WebSocket](/guide/features/websocket)、[WebTransport](/guide/features/webtransport)
+- **文件** [静态文件](/guide/features/serve-static)、[断点续传](/guide/features/tus)、[反向代理](/guide/features/proxy)
+- **运维** [日志](/guide/features/logging)、[OpenTelemetry](/guide/features/open-telemetry)、[请求 ID](/guide/features/request-id)、[优雅停机](/guide/topics/graceful-shutdown)
+
+## 写给人看，也写给 AI 看
+
+每个页面都有 Markdown 版本：在网址后面加 `.md`，或者在请求中带上 `Accept: text/markdown`。文档里的每段 Rust 代码都用标明的版本编译过。
+
+[与 AI 配合使用](/guide/ai)
+
+```bash
+# 单个页面的 Markdown
+curl https://salvo.rs/guide/concepts/router.md
+
+# 全部页面的索引
+curl https://salvo.rs/llms.txt
 ```

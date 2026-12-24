@@ -67,6 +67,12 @@ paragraph for reasoning. Do not wrap prose at a fixed width inside `docs/`.
 The order of the sidebar is in `_meta.json`. A new page also needs a line in the `index.md` of its
 section, in both languages; `pnpm check:docs` reports pages that are missing there.
 
+### The home page
+
+`index.mdx` is Markdown as well; `theme/home` arranges it. Each `##` section becomes a row with its text
+on the left and its code block or list on the right. The animation draws the router of the first program,
+so change `HOOPS` and `ROUTES` in `theme/home/HeroScene.tsx` together with it.
+
 ### Links
 
 - Between pages: root-relative without locale or extension, `[Router](/guide/concepts/router)`. The

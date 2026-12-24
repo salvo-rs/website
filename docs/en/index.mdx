@@ -1,10 +1,8 @@
 ---
 pageType: home
+description: Salvo is a Rust web framework made of plain async functions. See routing, middleware, OpenAPI, HTTP/3 and testing in short programs.
 
 hero:
-  badge:
-    text: 2.0.0-rc.3
-    link: https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3
   name: Salvo
   text: A Rust web framework made of plain functions
   tagline: Write an async function and you have a handler. Attach the same function to a router and you have middleware. OpenAPI, TLS, HTTP/3 and WebSocket are a Cargo feature away.
@@ -15,26 +13,47 @@ hero:
     - theme: alt
       text: Cheat sheet
       link: /guide/cheatsheet
-features:
-  - title: Handlers are functions
-    details: Take the parameters you need, in any order. Return a string, JSON, a Result, or your own type.
-    link: /guide/concepts/handler
-  - title: Routers are trees
-    details: Nest routers without limit and attach middleware to any branch. Path parameters read like {id}.
-    link: /guide/concepts/router
-  - title: OpenAPI from your types
-    details: Parameters, bodies and responses are documented from the function signature, with four viewers built in.
-    link: /guide/features/openapi
-  - title: HTTP/1, HTTP/2 and HTTP/3
-    details: Certificates from files or from Let's Encrypt, QUIC next to TCP on one server, WebTransport included.
-    link: /guide/topics/tls-and-http3
-  - title: Middleware included
-    details: Authentication, sessions, CORS, rate limits, caching, compression, static files, proxying and tracing.
-    link: /guide/features/
-  - title: Made for AI agents
-    details: Every page is also Markdown, indexed in llms.txt, and every Rust snippet compiles against this release.
-    link: /guide/ai
 ---
+
+## Routers form a tree, middleware are its hoops
+
+The animation shows this program. A request passes the middleware attached with `hoop`, follows the tree to the handler that matches, and the response takes the same way back. Middleware is an ordinary function too: return an error, and the request goes no further.
+
+[Router](/guide/concepts/router) and [Middleware](/guide/concepts/middleware)
+
+```rust
+#[handler]
+async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), StatusError> {
+    let user = find_user(req).await.ok_or_else(StatusError::unauthorized)?;
+    depot.insert_typed(user);
+    Ok(())
+}
+
+fn app() -> Router {
+    Router::new()
+        .hoop(Logger::new())
+        .hoop(max_concurrency(100))
+        .hoop(require_login)
+        .push(
+            Router::with_path("articles")
+                .get(list_articles)
+                .post(create_article)
+                .push(
+                    Router::with_path("{id:num}")
+                        .get(show_article)
+                        .delete(delete_article),
+                ),
+        )
+        .push(Router::with_path("chat").get(chat))
+        .push(Router::with_path("files/{**path}").get(StaticDir::new(["files"])))
+}
+```
+
+## The signature is the API documentation
+
+Parameters, bodies and responses move from the function signature into the OpenAPI document, so there is no second description to maintain. Swagger UI, Scalar, RapiDoc and ReDoc are built in.
+
+[OpenAPI](/guide/features/openapi) and [Schemas](/guide/features/openapi-schema)
 
 ```rust title="src/main.rs"
 use salvo::oapi::extract::PathParam;
@@ -58,4 +77,68 @@ async fn main() {
     let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
     Server::new(acceptor).serve(router).await;
 }
+```
+
+## Certificates and HTTP/3 in one listener
+
+`acme` orders certificates from Let's Encrypt and renews them, `quinn` serves HTTP/3 on the same port. No proxy is needed in front.
+
+[TLS and HTTP/3](/guide/topics/tls-and-http3)
+
+```rust
+let acceptor = TcpListener::new("0.0.0.0:443")
+    .acme()
+    .add_domain("example.com")
+    .cache_path("/var/lib/app/acme")
+    .quinn("0.0.0.0:443")
+    .bind()
+    .await;
+Server::new(acceptor).serve(app()).await;
+```
+
+## Tests need no port
+
+`TestClient` sends requests to the whole application in memory, middleware included.
+
+[Testing](/guide/topics/testing)
+
+```rust
+use salvo::test::{ResponseExt, TestClient};
+
+#[tokio::test]
+async fn visitors_cannot_read_articles() {
+    let service = Service::new(app());
+    let mut res = TestClient::get("http://localhost/articles")
+        .add_header("accept", "application/json", true)
+        .send(&service)
+        .await;
+
+    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
+    assert!(res.take_string().await.unwrap().contains("Unauthorized"));
+}
+```
+
+## The usual parts are included
+
+Each one is a Cargo feature that is off until you need it. [Cargo features](/guide/cargo-features) lists them all.
+
+- **Security** [JWT](/guide/features/jwt-auth), [Basic authentication](/guide/features/basic-auth), [Sessions](/guide/features/session), [CSRF](/guide/features/csrf), [CORS](/guide/features/cors)
+- **Traffic** [Rate limiter](/guide/features/rate-limiter), [Concurrency limiter](/guide/features/concurrency-limiter), [Timeout](/guide/features/timeout), [Size limiter](/guide/features/size-limiter)
+- **Speed** [Response cache](/guide/features/cache), [ETag](/guide/features/caching-headers), [Compression](/guide/features/compression)
+- **Real-time** [Server-sent events](/guide/features/sse), [WebSocket](/guide/features/websocket), [WebTransport](/guide/features/webtransport)
+- **Files** [Static files](/guide/features/serve-static), [Resumable uploads](/guide/features/tus), [Reverse proxy](/guide/features/proxy)
+- **Operations** [Logging](/guide/features/logging), [OpenTelemetry](/guide/features/open-telemetry), [Request ID](/guide/features/request-id), [Graceful shutdown](/guide/topics/graceful-shutdown)
+
+## Written for people and for agents
+
+Every page is also available as Markdown: add `.md` to its URL, or send `Accept: text/markdown`. Every Rust block in this documentation compiles with the version it names.
+
+[Use Salvo with AI](/guide/ai)
+
+```bash
+# One page as Markdown
+curl https://salvo.rs/guide/concepts/router.md
+
+# An index of all pages
+curl https://salvo.rs/llms.txt
 ```

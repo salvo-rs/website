@@ -6,11 +6,10 @@
   --rp-c-brand-dark: #11669f;
   --rp-c-brand-darker: #0d5281;
   --rp-c-brand-tint: #1576b91f;
-  --rp-home-hero-title-bg: linear-gradient(90deg, #1576b9, #1b9554);
 }
 
-html.rp-dark {
-  --rp-home-hero-title-bg: linear-gradient(90deg, #58aee6, #46c07f);
+::selection {
+  background: color-mix(in srgb, #1b9554 28%, transparent);
 }
 
 /* Reading comfort: Chinese text needs more leading than Latin text. */
@@ -24,89 +23,6 @@ html.rp-dark {
 
 .rp-doc :is(td, th) code {
   white-space: nowrap;
-}
-
-/*
- * Home page: text on the left, a complete program on the right. The doubled
- * class outranks the component styles, which are loaded after this file.
- */
-:root {
-  --rp-home-background-bg: radial-gradient(
-    60rem 30rem at 75% 0%,
-    color-mix(in srgb, #1576b9 12%, transparent),
-    transparent
-  );
-}
-
-.rp-home-hero.rp-home-hero {
-  align-items: center;
-  gap: 56px;
-  max-width: 84rem;
-  margin-block: 2.5rem 1rem;
-}
-
-.rp-home-hero.rp-home-hero .rp-home-hero__container {
-  flex: 5 1 0;
-  gap: 24px;
-  min-width: 0;
-}
-
-.rp-home-hero.rp-home-hero .rp-home-hero__image {
-  flex: 6 1 0;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.rp-home-hero.rp-home-hero .rp-home-hero__title {
-  font-size: 3.5rem;
-}
-
-.rp-home-hero.rp-home-hero .rp-home-hero__subtitle {
-  font-size: 2.25rem;
-  line-height: 1.25;
-  text-wrap: balance;
-}
-
-.rp-home-hero.rp-home-hero .rp-home-hero__tagline {
-  font-size: 1.125rem;
-  line-height: 1.7;
-}
-
-.home-example {
-  width: 100%;
-  min-width: 0;
-}
-
-.home-example pre code {
-  font-size: 0.8125rem;
-}
-
-@media (width <= 1000px) {
-  .rp-home-hero.rp-home-hero {
-    flex-direction: column;
-    gap: 32px;
-    margin-block: 1rem;
-  }
-
-  .rp-home-hero.rp-home-hero .rp-home-hero__container,
-  .rp-home-hero.rp-home-hero .rp-home-hero__image {
-    flex: none;
-    width: 100%;
-  }
-}
-
-@media (width <= 600px) {
-  .rp-home-hero.rp-home-hero .rp-home-hero__title {
-    font-size: 2.5rem;
-  }
-
-  .rp-home-hero.rp-home-hero .rp-home-hero__subtitle {
-    font-size: 1.625rem;
-  }
-
-  .rp-home-hero.rp-home-hero .rp-home-hero__tagline {
-    font-size: 1rem;
-  }
 }
 
 /* Align the headers inside a group with its items instead of its line */

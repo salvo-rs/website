@@ -30,7 +30,7 @@ Facts that are easy to get wrong:
 容易写错的地方：
 
 - 用 \`cargo add salvo@${version}\` 安装。不带版本号的 \`cargo add salvo\` 会装成其他版本。API 参考：https://docs.rs/salvo/${version}/salvo/
-- 中间件由 Cargo feature 控制，默认不启用，见 [Cargo features](${url}guide/cargo-features.md)。
+- 中间件由 Cargo Feature 控制，默认不启用，见 [Cargo Feature](${url}guide/cargo-features.md)。
 - 路径参数写作 \`{id}\`，通配写作 \`{*path}\` 或 \`{**path}\`。
 - 中间件就是普通的 \`#[handler]\`，用 \`Router::hoop\` 挂载。
 - \`Depot\` 中的值可以按类型存取（\`insert_typed\`、\`get_typed\`），也可以按键存取（\`insert\`、\`get\`）。
