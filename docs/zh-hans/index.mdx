@@ -1,34 +1,190 @@
 ---
 pageType: home
+description: '最适合 AI 的 Rust Web 框架：概念少，写法统一，类型由编译器把关。用几段简短的程序了解路由、中间件、OpenAPI、测试和 HTTP/3。'
 
 hero:
   name: Salvo
-  text: 一个完美的 Rust Web 框架
-  tagline: 不一样的设计哲学带来不一样的使用体验
+  text: 最适合 AI 的 Rust Web 框架
+  tagline: 概念少，写法统一，类型由编译器把关。AI 容易写对，人也容易读懂。
   actions:
     - theme: brand
       text: 快速开始
-      link: ./guide/quick-start
+      link: /guide/quick-start
     - theme: alt
-      text: 捐献金子
-      link: ./donate
-features:
-  - title: 简单得让你一见钟情
-    details: 其他 Rust 框架是在你掌握复杂的 Rust 语言功能，做完各种类型体操后依然不能正常编译， 而 Salvo 却善解人意，不管是新手还是老司机都可以轻松驾驭.
-    icon: ❤️
-  - title: 强大实用的功能
-    details: "虽然使用简单, 但是功能依旧强大, 内置 Multipart, OpenAPI，HTTP2/3, LetsEncrypt, 灵活的数据解析...等等实用功能."
-    icon: 🛠️
-  - title: 风驰电掣的性能
-    details: 在 Rust 的加持下, 性能爆表. 与其他大多数语言的框架对比, 就像是他们使着小手枪一枪一枪地打, 你直接就掏出了你的大机关枪持久输出.
-    icon: 🚀
-  - title: 从未见过的路由系统
-    details: Salvo 拥有与众不同的路由系统, 可以无限嵌套, 使用方便, 灵活, 高效. 你可以用各种姿势随心所欲地使用它, 想套就套，想去哪就去哪，带给你前所未有的极致快感.
-    icon: 🧭
-  - title: 极简的中间件系统
-    details: Salvo 中中间件和处理句柄都是 Handler, 两者合二为一, 和谐统一. 并且官方提供丰富且灵活的中间件实现，满足多种应用场景需求.
-    icon: 🔌
-  - title: 运行稳定无忧
-    details: Rust 的安全机制, 让你的网站上线后持久不崩, 没有后顾之忧. 你有更多的时间享受幸福生活, 而不是啪啪啪地敲键盘抢救服务器.
-    icon: 🛡️
+      text: 速查表
+      link: /guide/cheatsheet
 ---
+
+## 一棵树，看清整个应用
+
+路由是树，中间件是树上的环。环可以套住树干，也可以只套一根枝，层层嵌套。动画画的就是这段程序。
+
+[Router](/guide/concepts/router)
+
+```rust
+fn app() -> Router {
+    Router::new()
+        .hoop(log_duration) // 前 + 后
+        .hoop(set_nosniff) // 后
+        .hoop(require_login) // 前
+        .push(
+            Router::with_path("articles")
+                .hoop(max_concurrency(100)) // 前 + 后
+                .get(list_articles)
+                .post(create_article)
+                .push(
+                    Router::with_path("{id:num}")
+                        .hoop(load_article) // 前
+                        .get(show_article)
+                        .delete(delete_article),
+                ),
+        )
+        .push(Router::with_path("chat").get(chat))
+        .push(
+            Router::with_path("files/{**path}")
+                .hoop(Compression::new()) // 后
+                .get(StaticDir::new(["files"])),
+        )
+}
+```
+
+## 中间件：来时把关，去时收尾
+
+同样是一个异步函数，可以只在 Handler 之前执行，可以只在之后执行，也可以前后兼顾，全看是否调用 `call_next`、在哪里调用。
+
+[中间件](/guide/concepts/middleware)
+
+```rust
+use std::time::Instant;
+
+use salvo::http::header::{HeaderValue, X_CONTENT_TYPE_OPTIONS};
+use salvo::prelude::*;
+
+// 前：不调用 call_next，返回后自动进入下一个 Handler
+#[handler]
+async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), StatusError> {
+    let user = find_user(req).await.ok_or_else(StatusError::unauthorized)?;
+    depot.insert_typed(user);
+    Ok(())
+}
+
+// 后：先调用 call_next，再处理响应
+#[handler]
+async fn set_nosniff(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    ctrl.call_next(req, depot, res).await;
+    res.headers_mut()
+        .insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+}
+
+// 前 + 后：在 call_next 两边都写代码
+#[handler]
+async fn log_duration(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    let start = Instant::now();
+    ctrl.call_next(req, depot, res).await;
+    println!("{} took {:?}", req.uri().path(), start.elapsed());
+}
+```
+
+## 签名即文档
+
+参数、请求体和响应写进函数签名，OpenAPI 文档随之生成，无需另写一份。Swagger UI、Scalar、RapiDoc 和 ReDoc 均已内置。
+
+[OpenAPI](/guide/features/openapi) 与 [Schema](/guide/features/openapi-schema)
+
+```rust title="src/main.rs"
+use salvo::oapi::extract::PathParam;
+use salvo::prelude::*;
+
+/// 按名字打招呼。
+#[endpoint]
+async fn hello(name: PathParam<String>) -> String {
+    format!("Hello, {name}!")
+}
+
+#[tokio::main]
+async fn main() {
+    let router = Router::with_path("hello/{name}").get(hello);
+    let doc = OpenApi::new("Hello API", "1.0.0").merge_router(&router);
+    let router = Router::new()
+        .push(router)
+        .push(doc.into_router("/openapi.json"))
+        .push(SwaggerUi::new("/openapi.json").into_router("/docs"));
+
+    let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
+    Server::new(acceptor).serve(router).await;
+}
+```
+
+## 写完即可验证
+
+`TestClient` 在内存中走完整个应用，不占端口，也不绕过中间件。人和 AI 都能随写随测。
+
+[测试](/guide/topics/testing)
+
+```rust
+use salvo::test::TestClient;
+
+#[tokio::test]
+async fn visitors_cannot_read_articles() {
+    let service = Service::new(app());
+    let res = TestClient::get("http://localhost/articles")
+        .send(&service)
+        .await;
+
+    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
+    // 被拒绝的响应，仍会经过外层中间件
+    assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+}
+```
+
+## 文档，也为 AI 而写
+
+每一页都有 Markdown 版本：网址后加 `.md`，或带上 `Accept: text/markdown`。每段 Rust 代码都用标明的版本编译过。
+
+[与 AI 配合使用](/guide/ai)
+
+```bash
+# 单个页面的 Markdown
+curl https://salvo.rs/guide/concepts/router.md
+
+# 全部页面的索引
+curl https://salvo.rs/llms.txt
+```
+
+## 证书与 HTTP/3，一个 Listener 足矣
+
+`acme` 申请证书并自动续期，`quinn` 在同一端口提供 HTTP/3，前面无需再放代理。
+
+[TLS 与 HTTP/3](/guide/topics/tls-and-http3)
+
+```rust
+let acceptor = TcpListener::new("0.0.0.0:443")
+    .acme()
+    .add_domain("example.com")
+    .cache_path("/var/lib/app/acme")
+    .quinn("0.0.0.0:443")
+    .bind()
+    .await;
+Server::new(acceptor).serve(app()).await;
+```
+
+## 常用功能，按需取用
+
+功能以 Cargo Feature 划分，只编译用到的部分。完整列表见 [Cargo Feature](/guide/cargo-features)。
+
+- **安全** [JWT](/guide/features/jwt-auth)、[Basic 认证](/guide/features/basic-auth)、[Session](/guide/features/session)、[CSRF](/guide/features/csrf)、[CORS](/guide/features/cors)
+- **流量** [限流](/guide/features/rate-limiter)、[并发限制](/guide/features/concurrency-limiter)、[超时](/guide/features/timeout)、[请求体大小](/guide/features/size-limiter)
+- **性能** [响应缓存](/guide/features/cache)、[ETag](/guide/features/caching-headers)、[压缩](/guide/features/compression)
+- **实时** [服务器推送](/guide/features/sse)、[WebSocket](/guide/features/websocket)、[WebTransport](/guide/features/webtransport)
+- **文件** [静态文件](/guide/features/serve-static)、[断点续传](/guide/features/tus)、[反向代理](/guide/features/proxy)
+- **运维** [日志](/guide/features/logging)、[OpenTelemetry](/guide/features/open-telemetry)、[请求 ID](/guide/features/request-id)、[优雅停机](/guide/topics/graceful-shutdown)

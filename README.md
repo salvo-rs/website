@@ -1,65 +1,43 @@
-# Salvo Website
+# Salvo documentation
 
-This is the official documentation project of Salvo, built on [Rspress](https://rspress.dev/).
+The source of <https://salvo.rs>, the documentation of the [Salvo](https://github.com/salvo-rs/salvo) web framework, in English and Simplified Chinese. It covers Salvo 2.0.0-rc.3.
 
-## Environment Preparation
+[简体中文](README.zh.md)
 
-This project uses [pnpm](https://pnpm.io/) as the package manager and runtime environment. Before you begin, make sure pnpm is installed:
+## Development
 
-```bash
-# Install pnpm
-curl -fsSL https://get.pnpm.io/install.sh | sh -
-```
-
-## Install dependencies
-
-Use pnpm to install project dependencies:
+You need Node.js 22.18 or later and [pnpm](https://pnpm.io/).
 
 ```bash
 pnpm install
+pnpm dev        # http://localhost:3000
+pnpm build      # writes doc_build/, fails on dead links
 ```
 
-## Project structure
-
-This project contains the following main directories:
-
-- `docs`: Document source file directory, containing all official Salvo documentation
-- `utils`: Utility script directory, various scripts for assisting document generation and maintenance
-- `codes`: Sample code in the Salvo library repository, copied directly from the Salvo main repository
-
-## Translating documentation
-
-Run `pnpm translate` with one of `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` or `OPENAI_API_KEY`. This sends source pages to the selected provider. Review the resulting diff and preview the site before committing.
-
-`utils/locales.json` lists the source language for each generated locale. Existing pages without a trailing source digest are treated as manually maintained. Remove the marker to protect a page from regeneration. A failed translation or an edit during translation makes the command exit unsuccessfully. Run `pnpm test:utils` for offline tests.
-
-## Development Guide
-
-Start the development server:
+## Checks
 
 ```bash
-pnpm run dev
+pnpm check:docs   # both languages have the same structure and code; versions and features are right
+pnpm check:rust   # compiles every Rust block against the documented Salvo release (needs Rust)
+pnpm test         # tests of the scripts
 ```
 
-Build the production version:
+Add a page name to check only that page: `pnpm check:rust concepts/router`.
 
-```bash
-pnpm run build
-```
+## Layout
 
-Preview the production build locally:
+| Path | Content |
+| --- | --- |
+| `docs/en`, `docs/zh-hans` | The pages. `_nav.json` and `_meta.json` define navigation and order |
+| `docs/public` | Static files, redirects and `robots.txt` |
+| `snippets` | Dependencies and shared definitions for compiling the Rust blocks |
+| `scripts` | The checks, the `llms.txt` renderer and the version bump |
+| `theme` | Colors and the home page |
+| `netlify` | Serves Markdown to clients that send `Accept: text/markdown` |
+| `salvo.json` | The documented Salvo version, its minimum Rust version and its features |
 
-```bash
-pnpm run preview
-```
+## Contributing
 
-## Contribution Guide
+[AGENTS.md](AGENTS.md) describes how pages are written. It applies to people and coding agents alike. Change both languages in the same pull request.
 
-We welcome every developer interested in Salvo to participate in the improvement and improvement of the documentation. You can contribute in the following ways:
-
-- Submit bug fixes or document updates
-- Improve the content and structure of existing documents
-
-Before submitting a contribution, please make sure your changes meet the style and standards of the project.
-
-Thank you for your support of the Salvo project!
+To document another Salvo release, run `pnpm bump <version>`.

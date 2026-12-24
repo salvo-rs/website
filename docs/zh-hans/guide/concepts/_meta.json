@@ -1,9 +1,12 @@
 [
-    "router",
-    "request",
-    "response",
-    "depot",
-    "handler",
-    "catcher",
-    "writer"
+  "router",
+  "handler",
+  "middleware",
+  "request",
+  "extractors",
+  "response",
+  "writer",
+  "depot",
+  "catcher",
+  "server"
 ]

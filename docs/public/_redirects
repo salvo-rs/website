@@ -1,0 +1,32 @@
+# Pages that moved
+/guide/ecology                     /guide/ecosystem                  301
+/guide/ecology/*                   /guide/ecosystem                  301
+/guide/features/hello-h3           /guide/topics/tls-and-http3       301
+/guide/topics/ai-skills            /guide/ai                         301
+/guide/topics/processing-flow      /guide/concepts/middleware        301
+/zh-hans/guide/ecology             /zh-hans/guide/ecosystem          301
+/zh-hans/guide/ecology/*           /zh-hans/guide/ecosystem          301
+/zh-hans/guide/features/hello-h3       /zh-hans/guide/topics/tls-and-http3  301
+/zh-hans/guide/topics/ai-skills        /zh-hans/guide/ai                    301
+/zh-hans/guide/topics/processing-flow  /zh-hans/guide/concepts/middleware   301
+
+# Languages without their own version
+/zh-hant/*  /zh-hans/:splat  301
+/zh/*       /zh-hans/:splat  301
+/de/*       /:splat          301
+/es/*       /:splat          301
+/fr/*       /:splat          301
+/it/*       /:splat          301
+/ja/*       /:splat          301
+/pt/*       /:splat          301
+
+# Markdown of a directory page, for clients that add .md to its URL
+/zh-hans.md                 /zh-hans/index.md                 200
+/guide.md                   /guide/index.md                   200
+/guide/concepts.md          /guide/concepts/index.md          200
+/guide/topics.md            /guide/topics/index.md            200
+/guide/features.md          /guide/features/index.md          200
+/zh-hans/guide.md           /zh-hans/guide/index.md           200
+/zh-hans/guide/concepts.md  /zh-hans/guide/concepts/index.md  200
+/zh-hans/guide/topics.md    /zh-hans/guide/topics/index.md    200
+/zh-hans/guide/features.md  /zh-hans/guide/features/index.md  200

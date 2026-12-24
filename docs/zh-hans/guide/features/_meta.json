@@ -1,32 +1,65 @@
 [
-  "hello-h3",
+  {
+    "type": "section-header",
+    "label": "OpenAPI 与状态"
+  },
+  "openapi",
+  "openapi-schema",
+  "craft",
   "affix-state",
+  {
+    "type": "section-header",
+    "label": "安全"
+  },
   "basic-auth",
+  "jwt-auth",
+  "session",
+  "flash",
+  "csrf",
+  "cors",
+  "force-https",
+  {
+    "type": "section-header",
+    "label": "流量控制"
+  },
+  "rate-limiter",
+  "concurrency-limiter",
+  "timeout",
+  "size-limiter",
+  {
+    "type": "section-header",
+    "label": "缓存与压缩"
+  },
   "cache",
   "caching-headers",
-  "catch-panic",
   "compression",
-  "concurrency-limiter",
-  "cors",
-  "csrf",
-  "flash",
-  "force-https",
-  "jwt-auth",
-  "logging",
-  "open-telemetry",
-  "openapi",
-  "proxy",
-  "rate-limiter",
-  "request-id",
-  "serve-static",
-  "session",
-  "size-limiter",
+  {
+    "type": "section-header",
+    "label": "实时通信"
+  },
   "sse",
-  "third-party",
-  "timeout",
-  "tower-compat",
-  "trailing-slash",
   "websocket",
   "webtransport",
-  "craft"
+  {
+    "type": "section-header",
+    "label": "文件与代理"
+  },
+  "serve-static",
+  "tus",
+  "proxy",
+  {
+    "type": "section-header",
+    "label": "可观测性"
+  },
+  "logging",
+  "request-id",
+  "open-telemetry",
+  "catch-panic",
+  {
+    "type": "section-header",
+    "label": "集成"
+  },
+  "tower-compat",
+  "trailing-slash",
+  "third-party"
 ]

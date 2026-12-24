@@ -1,0 +1,527 @@
+/*
+ * Home page. The hero is one picture behind the text; below it every section
+ * has its text on the left and a program on the right.
+ */
+:root {
+  --home-blue: #0f6cb0;
+  --home-green: #167a45;
+  --home-failure: #b83a0a;
+  --home-gutter: max(24px, (100vw - 1296px) / 2);
+  --rp-home-background-bg: linear-gradient(#eaf4fa, #f6fafc 62vh, #fff 100vh);
+}
+
+html.rp-dark {
+  --home-blue: #6cc0ff;
+  --home-green: #5fe0a0;
+  --home-failure: #ff9a72;
+  --rp-home-background-bg: linear-gradient(
+    #0a1720,
+    #0e1419 62vh,
+    #121212 100vh
+  );
+}
+
+.rp-home-background.rp-home-background {
+  filter: none;
+}
+
+.home-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: clamp(700px, 100svh - 64px, 860px);
+  padding-inline: var(--home-gutter);
+}
+
+.home-hero__text {
+  position: relative;
+  width: min(100%, 540px);
+  padding-bottom: 130px;
+  pointer-events: none;
+}
+
+.home-hero__text :is(a, button, p) {
+  pointer-events: auto;
+}
+
+.home-hero h1 {
+  margin: 0;
+  color: var(--rp-c-text-1);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.home-hero h1 span {
+  display: block;
+  margin-bottom: 0.12em;
+  font-size: 5.5rem;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.home-hero__text > p:first-of-type {
+  max-width: 32em;
+  margin: 24px 0 32px;
+  color: var(--rp-c-text-2);
+  font-size: 1.125rem;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+
+.home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-hero__actions .rp-button--brand {
+  background: var(--rp-c-brand-dark);
+}
+
+.home-hero__actions .rp-button--brand:hover {
+  background: var(--rp-c-brand-darker);
+}
+
+.home-install {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  margin: 28px 0 0;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+}
+
+.home-install button {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 10px;
+  background: var(--rp-c-bg);
+  color: var(--rp-c-text-1);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.home-install button:hover {
+  border-color: var(--rp-c-brand);
+}
+
+.home-install code {
+  font-family: var(--rp-font-family-mono, ui-monospace, monospace);
+  font-size: 0.875rem;
+}
+
+.home-install svg {
+  width: 16px;
+  fill: none;
+  stroke: var(--rp-c-text-2);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-install [data-copied] svg {
+  stroke: var(--home-green);
+  stroke-width: 2;
+}
+
+.home-install a {
+  color: var(--rp-c-link);
+  text-underline-offset: 3px;
+}
+
+.home-install a:hover {
+  text-decoration: underline;
+}
+
+/* The picture */
+
+.hero-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-scene[data-state='none'] {
+  display: none;
+}
+
+.hero-scene[data-state='none'] + .home-hero__text {
+  padding-bottom: 24px;
+}
+
+.hero-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.8s 0.9s;
+  will-change: transform;
+}
+
+.hero-scene:is([data-state='moving'], [data-state='still']) .hero-label {
+  opacity: 1;
+}
+
+.hero-label a {
+  padding-block: 8px;
+  color: var(--rp-c-text-1);
+  font-family: var(--rp-font-family-mono, ui-monospace, monospace);
+  transition: color 0.2s;
+}
+
+.hero-label a:hover {
+  color: var(--rp-c-link);
+}
+
+.hero-label__method {
+  color: var(--rp-c-text-2);
+}
+
+/* A hoop says below its name when it runs, and lights up when it does. */
+.hero-label--hoop {
+  flex-direction: column;
+  gap: 0;
+}
+
+.hero-label--hoop a {
+  padding-block: 4px 2px;
+}
+
+.hero-label__runs {
+  display: flex;
+  gap: 2px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.hero-label [data-runs] {
+  --lit: 0;
+
+  padding-inline: 6px;
+  border-radius: 6px;
+  background: color-mix(
+    in srgb,
+    currentcolor calc(var(--lit) * 24%),
+    transparent
+  );
+}
+
+[data-runs='before'] {
+  color: var(--home-blue);
+}
+
+[data-runs='after'] {
+  color: var(--home-green);
+}
+
+.hero-label [data-status] {
+  position: absolute;
+  left: 100%;
+  margin-left: 8px;
+  font-family: var(--rp-font-family-mono, ui-monospace, monospace);
+  font-weight: 600;
+  opacity: 0;
+}
+
+.hero-label--hoop [data-status] {
+  top: 4px;
+}
+
+.hero-label [data-status='ok'] {
+  color: var(--home-green);
+}
+
+.hero-label [data-status='error'] {
+  color: var(--home-failure);
+}
+
+.hero-controls {
+  position: absolute;
+  right: var(--home-gutter);
+  bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.hero-legend {
+  display: flex;
+  gap: 18px;
+  margin: 0 14px 0 0;
+  padding: 0;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.hero-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  margin-right: 7px;
+  border-radius: 2px;
+  background: var(--home-failure);
+  vertical-align: 0.22em;
+}
+
+.hero-legend [data-kind='before']::before {
+  background: var(--home-blue);
+}
+
+.hero-legend [data-kind='after']::before {
+  background: var(--home-green);
+}
+
+.hero-controls button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  color: var(--rp-c-text-2);
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.hero-controls button:hover:enabled {
+  background: color-mix(in srgb, var(--rp-c-brand) 12%, transparent);
+  color: var(--rp-c-text-1);
+}
+
+.hero-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.home-hero :focus-visible {
+  outline: 2px solid var(--rp-c-brand);
+  outline-offset: 3px;
+}
+
+/* Break Chinese headings after punctuation, not inside a word. */
+.home-hero :is(h1, p):lang(zh-hans),
+.home-section h2:lang(zh-hans) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* The sections */
+
+.home-body {
+  padding: 40px var(--home-gutter) 96px;
+}
+
+.home-section {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 32px 56px;
+  padding-block: 72px;
+}
+
+.home-section + .home-section {
+  border-top: 1px solid var(--rp-c-divider-light);
+}
+
+.home-section__text {
+  position: sticky;
+  top: 112px;
+  align-self: start;
+}
+
+.home-body.home-body .home-section h2::before {
+  display: none;
+}
+
+.home-body .home-section h2 {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  color: var(--rp-c-text-1);
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.home-section__text p {
+  max-width: 34em;
+  margin: 0 0 16px;
+  color: var(--rp-c-text-2);
+  font-size: 1.0625rem;
+  text-wrap: pretty;
+}
+
+.home-section__aside > :first-child {
+  margin-top: 0;
+}
+
+.home-section__aside > :last-child {
+  margin-bottom: 0;
+}
+
+.home-section__aside pre code {
+  font-size: 0.8125rem;
+}
+
+.home-section__aside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-section__aside li {
+  position: relative;
+  margin: 0;
+  padding: 14px 0 14px 8.5em;
+  line-height: 2;
+}
+
+.home-section__aside li::before,
+.home-section__aside li::marker {
+  content: none;
+}
+
+.home-section__aside li + li {
+  border-top: 1px solid var(--rp-c-divider-light);
+}
+
+.home-section__aside li strong {
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+}
+
+@media (width < 1200px) {
+  .home-hero {
+    display: block;
+    height: auto;
+    padding-top: 40px;
+  }
+
+  .home-hero__text {
+    width: auto;
+    max-width: 600px;
+    padding-bottom: 432px;
+  }
+
+  .home-hero h1 {
+    font-size: 1.875rem;
+  }
+
+  .home-hero h1 span {
+    font-size: 4rem;
+  }
+
+  .home-hero__text > p:first-of-type {
+    margin-block: 16px 24px;
+    font-size: 1rem;
+  }
+
+  .hero-scene {
+    top: auto;
+    height: 420px;
+  }
+
+  .hero-scene canvas {
+    height: 360px;
+  }
+
+  .hero-label {
+    font-size: 0.6875rem;
+  }
+
+  .hero-label__runs {
+    font-size: 0.6875rem;
+  }
+
+  .hero-label:not(.hero-label--hoop) [data-status] {
+    display: none;
+  }
+
+  .hero-legend {
+    margin-left: 14px;
+  }
+
+  .hero-controls {
+    bottom: 0;
+    left: calc(var(--home-gutter) - 14px);
+    right: auto;
+  }
+
+  .home-body {
+    padding-block: 16px 56px;
+  }
+
+  .home-section {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 48px;
+  }
+
+  .home-section__text {
+    position: static;
+  }
+
+  .home-body.home-body .home-section h2::before {
+    display: none;
+  }
+
+  .home-body .home-section h2 {
+    font-size: 1.5rem;
+  }
+
+  .home-section__aside li {
+    padding-left: 5em;
+  }
+}
+
+/* Too little room for the names of the hoops. */
+@media (width < 700px) {
+  .hero-label--hoop {
+    display: none;
+  }
+
+  .home-hero__text {
+    padding-bottom: 464px;
+  }
+
+  .hero-scene {
+    height: 452px;
+  }
+
+  .hero-legend {
+    width: 100%;
+  }
+}
+
+/* Keep the install line clear of the hoops. */
+@media (1200px <= width < 1320px) {
+  .home-install {
+    max-width: 360px;
+  }
+}

@@ -1,0 +1,5 @@
+# AI crawlers and agents are welcome. Start at https://salvo.rs/llms.txt
+User-agent: *
+Allow: /
+
+Sitemap: https://salvo.rs/sitemap.xml

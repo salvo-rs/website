@@ -1,34 +1,190 @@
 ---
 pageType: home
+description: 'The Rust web framework best suited to AI: few concepts, one way to write them, types checked by the compiler. See routing, middleware, OpenAPI, testing and HTTP/3 in short programs.'
 
 hero:
   name: Salvo
-  text: A Perfect Rust Web Framework
-  tagline: Simple yet powerful, you'll fall in love at first sight
+  text: The Rust web framework best suited to AI
+  tagline: Few concepts, one way to write them, and a compiler that checks the types. Easy for agents to get right, easy for people to read.
   actions:
     - theme: brand
-      text: Quick Start
-      link: ./guide/quick-start
+      text: Quick start
+      link: /guide/quick-start
     - theme: alt
-      text: Donate
-      link: ./donate
-features:
-  - title: So Simple You'll Fall in Love Instantly
-    details: While other Rust frameworks leave you wrestling with complex language features and type gymnastics, often failing to compile, Salvo is intuitive and easy to master—whether you're a beginner or a seasoned developer.
-    icon: ❤️
-  - title: Powerful and Practical Features
-    details: "Despite its simplicity, Salvo remains robust and feature-rich, offering built-in support for Multipart, OpenAPI, HTTP2/3, LetsEncrypt, flexible data parsing, and many other practical functionalities."
-    icon: 🛠️
-  - title: Lightning-Fast Performance
-    details: Powered by Rust, Salvo delivers exceptional performance. Compared to frameworks in most other languages, it's like they're firing a pistol one shot at a time, while you unleash a sustained barrage with a heavy machine gun.
-    icon: 🚀
-  - title: A Routing System Like No Other
-    details: Salvo features a unique routing system that supports infinite nesting, offering convenience, flexibility, and efficiency. Use it however you like—nest it, navigate anywhere—and experience unparalleled freedom and exhilaration.
-    icon: 🧭
-  - title: Minimalist Middleware System
-    details: In Salvo, middleware and handlers are unified as Handlers, creating a harmonious and streamlined approach. The framework also provides a rich and flexible set of official middleware implementations to meet diverse application needs.
-    icon: 🔌
-  - title: Rock-Solid Stability
-    details: Rust's safety mechanisms ensure your website runs reliably without crashes, giving you peace of mind. Spend more time enjoying life and less time frantically fixing servers.
-    icon: 🛡️
+      text: Cheat sheet
+      link: /guide/cheatsheet
 ---
+
+## One tree shows the whole application
+
+Routers are the tree, middleware are the hoops around it. A hoop holds the trunk or a single branch, and hoops nest. The animation draws this program.
+
+[Router](/guide/concepts/router)
+
+```rust
+fn app() -> Router {
+    Router::new()
+        .hoop(log_duration) // before + after
+        .hoop(set_nosniff) // after
+        .hoop(require_login) // before
+        .push(
+            Router::with_path("articles")
+                .hoop(max_concurrency(100)) // before + after
+                .get(list_articles)
+                .post(create_article)
+                .push(
+                    Router::with_path("{id:num}")
+                        .hoop(load_article) // before
+                        .get(show_article)
+                        .delete(delete_article),
+                ),
+        )
+        .push(Router::with_path("chat").get(chat))
+        .push(
+            Router::with_path("files/{**path}")
+                .hoop(Compression::new()) // after
+                .get(StaticDir::new(["files"])),
+        )
+}
+```
+
+## Middleware, on the way in and on the way out
+
+An async function runs before the handler, after it, or both. Whether and where it calls `call_next` makes the difference.
+
+[Middleware](/guide/concepts/middleware)
+
+```rust
+use std::time::Instant;
+
+use salvo::http::header::{HeaderValue, X_CONTENT_TYPE_OPTIONS};
+use salvo::prelude::*;
+
+// Before: without call_next, the next handler runs when this one returns
+#[handler]
+async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), StatusError> {
+    let user = find_user(req).await.ok_or_else(StatusError::unauthorized)?;
+    depot.insert_typed(user);
+    Ok(())
+}
+
+// After: call_next comes first, then the response is ready to change
+#[handler]
+async fn set_nosniff(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    ctrl.call_next(req, depot, res).await;
+    res.headers_mut()
+        .insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+}
+
+// Before and after: code on both sides of call_next
+#[handler]
+async fn log_duration(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    let start = Instant::now();
+    ctrl.call_next(req, depot, res).await;
+    println!("{} took {:?}", req.uri().path(), start.elapsed());
+}
+```
+
+## The signature is the documentation
+
+Parameters, bodies and responses live in the function signature, and the OpenAPI document follows from it. Swagger UI, Scalar, RapiDoc and ReDoc are built in.
+
+[OpenAPI](/guide/features/openapi) and [Schemas](/guide/features/openapi-schema)
+
+```rust title="src/main.rs"
+use salvo::oapi::extract::PathParam;
+use salvo::prelude::*;
+
+/// Greet someone by name.
+#[endpoint]
+async fn hello(name: PathParam<String>) -> String {
+    format!("Hello, {name}!")
+}
+
+#[tokio::main]
+async fn main() {
+    let router = Router::with_path("hello/{name}").get(hello);
+    let doc = OpenApi::new("Hello API", "1.0.0").merge_router(&router);
+    let router = Router::new()
+        .push(router)
+        .push(doc.into_router("/openapi.json"))
+        .push(SwaggerUi::new("/openapi.json").into_router("/docs"));
+
+    let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
+    Server::new(acceptor).serve(router).await;
+}
+```
+
+## Written, then verified
+
+`TestClient` runs the whole application in memory: no port to open, no middleware skipped. People and agents can test as they write.
+
+[Testing](/guide/topics/testing)
+
+```rust
+use salvo::test::TestClient;
+
+#[tokio::test]
+async fn visitors_cannot_read_articles() {
+    let service = Service::new(app());
+    let res = TestClient::get("http://localhost/articles")
+        .send(&service)
+        .await;
+
+    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
+    // The rejected response still passes the outer middleware
+    assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+}
+```
+
+## Documentation that agents can read
+
+Every page has a Markdown version: add `.md` to its URL, or send `Accept: text/markdown`. Every Rust block compiles with the version it names.
+
+[Use Salvo with AI](/guide/ai)
+
+```bash
+# One page as Markdown
+curl https://salvo.rs/guide/concepts/router.md
+
+# An index of all pages
+curl https://salvo.rs/llms.txt
+```
+
+## Certificates and HTTP/3 in one listener
+
+`acme` obtains certificates and renews them, `quinn` serves HTTP/3 on the same port. No proxy is needed in front.
+
+[TLS and HTTP/3](/guide/topics/tls-and-http3)
+
+```rust
+let acceptor = TcpListener::new("0.0.0.0:443")
+    .acme()
+    .add_domain("example.com")
+    .cache_path("/var/lib/app/acme")
+    .quinn("0.0.0.0:443")
+    .bind()
+    .await;
+Server::new(acceptor).serve(app()).await;
+```
+
+## The usual parts, when you need them
+
+They come as Cargo features, so you compile only what you use. [Cargo features](/guide/cargo-features) lists them all.
+
+- **Security** [JWT](/guide/features/jwt-auth), [Basic authentication](/guide/features/basic-auth), [Sessions](/guide/features/session), [CSRF](/guide/features/csrf), [CORS](/guide/features/cors)
+- **Traffic** [Rate limiter](/guide/features/rate-limiter), [Concurrency limiter](/guide/features/concurrency-limiter), [Timeout](/guide/features/timeout), [Size limiter](/guide/features/size-limiter)
+- **Speed** [Response cache](/guide/features/cache), [ETag](/guide/features/caching-headers), [Compression](/guide/features/compression)
+- **Real-time** [Server-sent events](/guide/features/sse), [WebSocket](/guide/features/websocket), [WebTransport](/guide/features/webtransport)
+- **Files** [Static files](/guide/features/serve-static), [Resumable uploads](/guide/features/tus), [Reverse proxy](/guide/features/proxy)
+- **Operations** [Logging](/guide/features/logging), [OpenTelemetry](/guide/features/open-telemetry), [Request ID](/guide/features/request-id), [Graceful shutdown](/guide/topics/graceful-shutdown)

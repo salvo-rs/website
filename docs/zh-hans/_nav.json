@@ -1,8 +1,8 @@
 [
   {
-    "text": "开发指南",
-    "link": "/guide/",
-    "activeMatch": "/guide/"
+    "text": "指南",
+    "link": "/guide/quick-start",
+    "activeMatch": "/guide/[^/]*$"
   },
   {
     "text": "核心概念",
@@ -10,17 +10,38 @@
     "activeMatch": "/guide/concepts/"
   },
   {
-    "text": "功能大全",
+    "text": "实践",
+    "link": "/guide/topics/",
+    "activeMatch": "/guide/topics/"
+  },
+  {
+    "text": "功能",
     "link": "/guide/features/",
     "activeMatch": "/guide/features/"
   },
   {
-    "text": "文档参考",
-    "link": "https://docs.rs/salvo/latest/salvo/"
-  },
-  {
-    "text": "资助项目",
-    "link": "/donate/",
-    "activeMatch": "/donate/"
+    "text": "2.0.0-rc.3",
+    "items": [
+      {
+        "text": "API 参考",
+        "link": "https://docs.rs/salvo/2.0.0-rc.3/salvo/"
+      },
+      {
+        "text": "示例",
+        "link": "https://github.com/salvo-rs/salvo/tree/v2.0.0-rc.3/examples"
+      },
+      {
+        "text": "发布说明",
+        "link": "https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3"
+      },
+      {
+        "text": "llms.txt",
+        "link": "https://salvo.rs/zh-hans/llms.txt"
+      },
+      {
+        "text": "赞助",
+        "link": "/donate"
+      }
+    ]
   }
 ]
