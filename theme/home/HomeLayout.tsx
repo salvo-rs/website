@@ -1,4 +1,4 @@
-import { useFrontmatter, useLang } from '@rspress/core/runtime';
+import { useFrontmatter } from '@rspress/core/runtime';
 import {
   Button,
   DocContent,
@@ -16,6 +16,7 @@ import {
 } from 'react';
 import salvo from '../../salvo.json';
 import { HeroScene } from './HeroScene';
+import { useLocalPath } from './useLocalPath';
 import './home.css';
 
 const INSTALL = `cargo add salvo@${salvo.version}`;
@@ -58,6 +59,7 @@ function Install() {
 }
 
 function Hero() {
+  const localPath = useLocalPath();
   const { hero } = useFrontmatter().frontmatter;
   return (
     <header className="home-hero">
@@ -69,7 +71,7 @@ function Hero() {
         <p>{hero?.tagline}</p>
         <div className="home-hero__actions">
           {hero?.actions?.map(({ link, text, theme }) => (
-            <Button key={link} type="a" href={link} theme={theme}>
+            <Button key={link} type="a" href={localPath(link)} theme={theme}>
               {text}
             </Button>
           ))}
@@ -115,10 +117,9 @@ const COMPONENTS = { h2: Heading, p: Paragraph, wrapper: Sections };
 /** The hero in the Markdown version of the page. */
 function HeroMarkdown() {
   const { hero } = useFrontmatter().frontmatter;
-  const lang = useLang();
-  const root = lang === 'en' ? '' : `/${lang}`;
+  const localPath = useLocalPath();
   const links = hero?.actions?.map(
-    ({ link, text }) => `[${text}](${root}${link}.md)`,
+    ({ link, text }) => `[${text}](${localPath(link)}.md)`,
   );
   return `# ${hero?.name}\n\n${hero?.text}\n\n> ${hero?.tagline}\n\n${links?.join(' | ')}\n\n`;
 }

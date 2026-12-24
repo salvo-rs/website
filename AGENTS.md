@@ -71,7 +71,9 @@ section, in both languages; `pnpm check:docs` reports pages that are missing the
 
 `index.mdx` is Markdown as well; `theme/home` arranges it. Each `##` section becomes a row with its text
 on the left and its code block or list on the right. The animation draws the router of the first program,
-so change `HOOPS` and `ROUTES` in `theme/home/HeroScene.tsx` together with it.
+so change `HOOPS` and `ROUTES` in `theme/home/HeroScene.tsx` together with it. Blue hoops run before the
+handler, green ones after it. The heading of a section states its point, one or two sentences explain it
+and the code proves it.
 
 ### Links
 

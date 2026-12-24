@@ -28,6 +28,17 @@ import {
   WebGLRenderer,
 } from 'three';
 
+/** Whether a middleware works on the request, on the response, or on both. */
+export type Runs = 'before' | 'after';
+
+export interface HoopNode {
+  runs: Runs[];
+  /** Status it answers with when it stops a request. */
+  rejects?: number;
+  /** Key of the inner router it is attached to, otherwise the root. */
+  on?: string;
+}
+
 export interface RouteNode {
   /** Status codes this handler answers with, repeated by likelihood. */
   statuses: number[];
@@ -37,10 +48,11 @@ export interface RouteNode {
 
 export interface SceneOptions {
   canvas: HTMLCanvasElement;
-  /** Labels that follow the hoops and the handlers. */
-  hoops: HTMLElement[];
-  routes: HTMLElement[];
+  /** Middleware and handlers, and the labels that follow them. */
+  hoops: HoopNode[];
+  hoopLabels: HTMLElement[];
   tree: RouteNode[];
+  routeLabels: HTMLElement[];
   dark: boolean;
   reducedMotion: boolean;
 }
@@ -60,9 +72,10 @@ const SAMPLES = 240;
 /** Requests that can be on one strand at the same time. */
 const SLOTS = 3;
 const FOV = 30;
-const HOOP_RADIUS = 0.86;
-/** Status a hoop answers with when it stops a request. The logger never does. */
-const REJECTIONS = [undefined, 429, 401];
+/** Radius of the hoops around the trunk and around a branch. */
+const TRUNK_HOOP = 0.86;
+const BRANCH_HOOP = 0.4;
+const REJECTION_CHANCE = 0.07;
 
 type Phase = 'in' | 'wait' | 'out';
 interface Trip {
@@ -74,6 +87,7 @@ interface Trip {
   speed: number;
   /** Where the trip turns around: the handler, or a hoop that rejects it. */
   turn: number;
+  /** Index of that hoop. */
   rejectedBy: number | null;
   wait: number;
 }
@@ -87,7 +101,8 @@ const PALETTE = {
     strandEnd: '#1b9554',
     strandAlpha: 0.3,
     haloAlpha: 0.2,
-    hoops: ['#1576b9', '#18859a', '#1b9554'],
+    before: '#1576b9',
+    after: '#1b9554',
     sky: '#ffffff',
     ground: '#9fc0d6',
     ambient: 2.4,
@@ -101,7 +116,8 @@ const PALETTE = {
     strandEnd: '#3fae78',
     strandAlpha: 0.34,
     haloAlpha: 0.32,
-    hoops: ['#2f86c4', '#2c93a3', '#2fa368'],
+    before: '#2f86c4',
+    after: '#2fa368',
     sky: '#bfe2ff',
     ground: '#0a1a26',
     ambient: 1.1,
@@ -202,11 +218,10 @@ function srgb(hex: string) {
   return color;
 }
 
-/** A band with rounded edges, like the hoop of a barrel. */
-function hoopGeometry() {
-  const halfWidth = 0.13;
-  const halfDepth = 0.045;
-  const corner = 0.04;
+/** A band with rounded edges, like the hoop of a barrel, `offset` along its axis. */
+function bandGeometry(radius: number, halfWidth: number, offset: number) {
+  const halfDepth = 0.045 * Math.sqrt(radius / TRUNK_HOOP);
+  const corner = halfDepth * 0.9;
   const profile: Vector2[] = [];
   for (const [sx, sy, from] of [
     [1, -1, -Math.PI / 2],
@@ -218,8 +233,8 @@ function hoopGeometry() {
       const angle = from + (i / 6) * (Math.PI / 2);
       profile.push(
         new Vector2(
-          HOOP_RADIUS + sx * (halfDepth - corner) + Math.cos(angle) * corner,
-          sy * (halfWidth - corner) + Math.sin(angle) * corner,
+          radius + sx * (halfDepth - corner) + Math.cos(angle) * corner,
+          offset + sy * (halfWidth - corner) + Math.sin(angle) * corner,
         ),
       );
     }
@@ -228,7 +243,7 @@ function hoopGeometry() {
 }
 
 export function createScene(options: SceneOptions): HeroScene {
-  const { canvas, hoops: hoopLabels, routes: routeLabels, tree } = options;
+  const { canvas, hoopLabels, routeLabels, tree } = options;
   const strandCount = tree.length * STRANDS_PER_ROUTE;
 
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -303,29 +318,54 @@ export function createScene(options: SceneOptions): HeroScene {
   lineMesh.renderOrder = 2;
   world.add(haloMesh, lineMesh);
 
-  const band = hoopGeometry();
-  const hoops = REJECTIONS.map(() => {
-    const material = new MeshStandardMaterial({
-      roughness: 0.38,
-      metalness: 0.05,
-      transparent: true,
+  // A hoop has a band for the request, for the response, or one for each.
+  const hoops = options.hoops.map((node, i) => {
+    const radius = node.on ? BRANCH_HOOP : TRUNK_HOOP;
+    const size = node.on ? 0.7 : 1;
+    const bands = node.runs.map((runs, side) => {
+      const paired = node.runs.length === 2;
+      const material = new MeshStandardMaterial({
+        roughness: 0.38,
+        metalness: 0.05,
+        transparent: true,
+      });
+      const geometry = bandGeometry(
+        radius,
+        (paired ? 0.1 : 0.13) * size,
+        paired ? (side * 2 - 1) * 0.125 * size : 0,
+      );
+      const mesh = new Mesh(geometry, material);
+      world.add(mesh);
+      return {
+        runs,
+        mesh,
+        material,
+        color: new Color(),
+        pulse: 0,
+        failure: 0,
+        tag: hoopLabels[i].querySelector<HTMLElement>(`[data-runs="${runs}"]`),
+      };
     });
-    const mesh = new Mesh(band, material);
-    world.add(mesh);
     return {
-      mesh,
-      material,
+      ...node,
+      radius,
+      bands,
       facing: new Quaternion(),
-      color: new Color(),
-      pulse: 0,
-      failure: 0,
+      position: new Vector3(),
       label: new Vector3(),
+      /** How far along the strands it is. */
+      progress: 0,
     };
   });
-  const failure = new Color();
+  const allBands = hoops.flatMap(({ bands }) => bands);
+  function light(hoop: number, runs: Runs, effect: 'pulse' | 'failure') {
+    const band = hoops[hoop].bands.find((b) => b.runs === runs);
+    if (band) band[effect] = 1;
+  }
+  const failureColor = new Color();
   const leaves = tree.map(() => new Vector3());
-  /** Progress at which a strand passes each hoop. */
-  const hoopProgress: number[][] = [];
+  /** The hoops around each strand and the progress at which it passes them. */
+  const passes: { hoop: number; at: number }[][] = [];
 
   let width = 0;
   let height = 0;
@@ -337,7 +377,8 @@ export function createScene(options: SceneOptions): HeroScene {
     height = canvas.clientHeight;
     if (!width || !height) return;
     const wide = width >= 1200; // as in home.css
-    const unit = wide ? 76 : 46; // pixels per world unit
+    // Pixels per world unit.
+    const unit = wide ? 76 : Math.min(46, Math.max(34, width / 11));
     distance = height / unit / 2 / Math.tan((FOV / 2) * (Math.PI / 180));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -354,17 +395,22 @@ export function createScene(options: SceneOptions): HeroScene {
     const end = width - gutter - labelWidth - (wide ? 44 : 12);
     const spread = wide ? Math.min(height * 0.36, 290) : height * 0.4;
 
-    const start = wide ? gutter + 398 : 34;
-    const step = wide ? (end - start) * 0.225 : (end - start) * 0.24;
+    const start = wide ? gutter + 398 : unit * 1.35;
+    const low = Math.min(1, height / 836);
+    const step = (end - start) * (wide ? 0.2 : 0.21);
     const centers = wide
-      ? [at(start, 235, 0.6), at(start + step, 130), at(start + step * 2, 38)]
+      ? [
+          at(start, 222 * low, 0.6),
+          at(start + step, 118 * low),
+          at(start + step * 2, 32 * low),
+        ]
       : [at(start, 74, 0.4), at(start + step, 34), at(start + step * 2, 8)];
-    const root = wide ? at(start + step * 2.75, 4) : at(start + step * 2.75, 0);
+    const root = at(start + step * 2.7, wide ? 2 : 0);
     const entry = wide
       ? [
-          at(Math.min(-160, start - 760), 300),
-          at(start - 420, 322),
-          at(start - 180, 300, 0.3),
+          at(Math.min(-160, start - 760), 300 * low),
+          at(start - 420, 322 * low),
+          at(start - 180, 300 * low, 0.3),
         ]
       : [at(-190, 120), at(-70, 104)];
 
@@ -378,8 +424,10 @@ export function createScene(options: SceneOptions): HeroScene {
       );
       const depth = tree[members[0]].via.indexOf(name) + 1;
       const y = members.reduce((sum, i) => sum + leafY(i), 0) / members.length;
-      const x = root.x + (at(end, 0).x - root.x) * (depth * 0.3);
-      inner.set(name, new Vector3(x, -y / unit, 0));
+      const x = root.x + (at(end, 0).x - root.x) * (depth * 0.32);
+      // The branch to a single handler still has a way to go after its router.
+      const reach = members.length > 1 ? 1 : 0.75;
+      inner.set(name, new Vector3(x, (-y / unit) * reach, 0));
     }
 
     const golden = Math.PI * (3 - Math.sqrt(5));
@@ -395,7 +443,7 @@ export function createScene(options: SceneOptions): HeroScene {
     const strands = new Float32Array(vertices);
     const routes = new Float32Array(vertices);
     const indices = new Uint32Array(strandCount * (SAMPLES - 1) * 6);
-    hoopProgress.length = 0;
+    passes.length = 0;
 
     let vertex = 0;
     let index = 0;
@@ -426,23 +474,39 @@ export function createScene(options: SceneOptions): HeroScene {
           0,
         ) /
         (SAMPLES - 1);
-      const passes = centers.map(nearest);
+      const trunk = centers.map(nearest);
       const split = nearest(root);
 
-      if (route === 0)
-        centers.forEach((center, i) => {
-          const tangent = curve.getTangentAt(passes[i]);
-          // Turned towards the viewer, otherwise a hoop is seen from the side.
-          const axis = tangent
-            .clone()
-            .add(new Vector3(0, 0, 0.85))
-            .normalize();
-          hoops[i].facing.setFromUnitVectors(new Vector3(0, 1, 0), axis);
-          hoops[i].mesh.position.copy(center);
-          hoops[i].label
-            .copy(center)
-            .add(new Vector3(0.12, -HOOP_RADIUS - 0.34, 0));
-        });
+      const around: { hoop: number; at: number }[] = [];
+      let onTrunk = 0;
+      hoops.forEach((hoop, i) => {
+        const node = hoop.on ? via.indexOf(hoop.on) : -1;
+        if (hoop.on && node < 0) return;
+        const from = node > 0 ? inner.get(via[node - 1])! : root;
+        const progress = hoop.on
+          ? nearest(from) + (nearest(inner.get(hoop.on)!) - nearest(from)) * 0.6
+          : trunk[onTrunk++];
+        around.push({ hoop: i, at: progress });
+        if (
+          tree.findIndex((r) => !hoop.on || r.via.includes(hoop.on)) !== route
+        )
+          return;
+        const tangent = curve.getTangentAt(progress);
+        // Turned towards the viewer, otherwise a hoop is seen from the side.
+        const axis = tangent
+          .clone()
+          .add(new Vector3(0, 0, 0.85))
+          .normalize();
+        hoop.facing.setFromUnitVectors(new Vector3(0, 1, 0), axis);
+        hoop.progress = progress;
+        curve.getPointAt(progress, hoop.position);
+        // On the outside of the bend, away from the strands.
+        const up = hoop.on !== undefined && tangent.y > 0;
+        const away = hoop.radius + (wide ? 26 : 22) / unit;
+        hoop.label
+          .copy(hoop.position)
+          .add(new Vector3(hoop.on ? -0.62 : 0.12, up ? away : -away, 0));
+      });
 
       const tangents = line.map((p, i) =>
         line[Math.min(i + 1, SAMPLES - 1)]
@@ -459,28 +523,28 @@ export function createScene(options: SceneOptions): HeroScene {
         const rank = trunkRank[strand];
         const trunkAngle = rank * golden;
         const trunkRadius = Math.sqrt((rank + 0.5) / strandCount);
-        const localAngle = member * golden;
+        const localAngle = member * golden + route * 0.8;
         const localRadius = Math.sqrt((member + 0.5) / STRANDS_PER_ROUTE);
-        hoopProgress[strand] = passes;
+        passes[strand] = around;
 
         const path: Vector3[] = line.map((point, i) => {
           const t = i / (SAMPLES - 1);
           const twist = trunkAngle + t * 5;
-          const gathered = smoothstep(passes[0] - 0.22, passes[0], t);
+          const gathered = smoothstep(trunk[0] - 0.22, trunk[0], t);
           const wideness = 1.15 - 0.63 * gathered;
-          const leaving = smoothstep(split - 0.04, split + 0.16, t);
-          const trunk = trunkRadius * wideness * (1 - leaving);
+          const leaving = smoothstep(split - 0.07, split + 0.05, t);
+          const shared = trunkRadius * wideness * (1 - leaving);
           const local =
             localRadius * 0.17 * leaving * (1 - 0.8 * smoothstep(0.86, 1, t));
           return point
             .clone()
             .addScaledVector(
               normals[i],
-              Math.cos(twist) * trunk + Math.cos(localAngle) * local,
+              Math.cos(twist) * shared + Math.cos(localAngle) * local,
             )
             .addScaledVector(
               binormals[i],
-              Math.sin(twist) * trunk + Math.sin(localAngle) * local,
+              Math.sin(twist) * shared + Math.sin(localAngle) * local,
             );
         });
 
@@ -532,8 +596,8 @@ export function createScene(options: SceneOptions): HeroScene {
     halo.uniforms.glowAlpha.value = colors.haloAlpha;
     halo.blending = dark ? AdditiveBlending : NormalBlending;
     halo.needsUpdate = true;
-    hoops.forEach(({ color }, i) => color.set(colors.hoops[i]));
-    failure.set(dark ? '#ff6a33' : '#d9480f');
+    for (const { color, runs } of allBands) color.set(colors[runs]);
+    failureColor.set(dark ? '#ff6a33' : '#d9480f');
     sky.color.set(colors.sky);
     sky.groundColor.set(colors.ground);
     sky.intensity = colors.ambient;
@@ -550,8 +614,9 @@ export function createScene(options: SceneOptions): HeroScene {
     const slot = [0, 1, 2].find((s) => !used[strand * SLOTS + s]);
     if (slot === undefined) return;
     used[strand * SLOTS + slot] = 1;
-    const chance = Math.random();
-    const rejectedBy = chance < 0.05 ? 1 : chance < 0.13 ? 2 : null;
+    const rejection = passes[strand].find(
+      ({ hoop }) => hoops[hoop].rejects && Math.random() < REJECTION_CHANCE,
+    );
     trips.push({
       strand,
       slot,
@@ -559,8 +624,8 @@ export function createScene(options: SceneOptions): HeroScene {
       phase: 'in',
       position: 0.04,
       speed: 0.3 + Math.random() * 0.1,
-      turn: rejectedBy === null ? 1 : hoopProgress[strand][rejectedBy],
-      rejectedBy,
+      turn: rejection?.at ?? 1,
+      rejectedBy: rejection?.hoop ?? null,
       wait: 0.12 + Math.random() * 0.3,
     });
   }
@@ -582,18 +647,16 @@ export function createScene(options: SceneOptions): HeroScene {
     requestData.fill(0);
     trips = trips.filter((trip) => {
       if ((trip.delay -= dt) > 0) return true;
-      const passes = hoopProgress[trip.strand];
-      const before = trip.position;
+      const from = trip.position;
       if (trip.phase === 'in') {
         trip.position = Math.min(trip.turn, trip.position + trip.speed * dt);
-        passes.forEach((at, i) => {
-          if (before < at && trip.position >= at) hoops[i].pulse = 1;
-        });
+        for (const { hoop, at } of passes[trip.strand])
+          if (from < at && trip.position >= at) light(hoop, 'before', 'pulse');
         if (trip.position >= trip.turn) {
           trip.phase = 'wait';
           if (trip.rejectedBy !== null) {
-            hoops[trip.rejectedBy].failure = 1;
-            flash(hoopLabels[trip.rejectedBy], REJECTIONS[trip.rejectedBy]!);
+            light(trip.rejectedBy, 'before', 'failure');
+            flash(hoopLabels[trip.rejectedBy], hoops[trip.rejectedBy].rejects!);
             trip.wait = 0.05;
           }
         }
@@ -607,6 +670,10 @@ export function createScene(options: SceneOptions): HeroScene {
         }
       } else {
         trip.position -= trip.speed * 1.15 * dt;
+        // A hoop that rejected the request is where the trip turned, so only
+        // the ones outside of it see the response.
+        for (const { hoop, at } of passes[trip.strand])
+          if (from > at && trip.position <= at) light(hoop, 'after', 'pulse');
         if (trip.position <= 0.02) {
           used[trip.strand * SLOTS + trip.slot] = 0;
           return false;
@@ -658,21 +725,23 @@ export function createScene(options: SceneOptions): HeroScene {
     camera.updateMatrixWorld();
     const dark = halo.blending === AdditiveBlending;
     hoops.forEach((hoop, i) => {
-      const appear = smoothstep(
-        0.12 + i * 0.13,
-        0.42 + i * 0.13,
-        shared.reveal.value,
-      );
+      const { progress } = hoop;
+      const appear = smoothstep(progress, progress + 0.2, shared.reveal.value);
       tilt.setFromAxisAngle(upright, Math.sin(time * 0.5 + i * 1.9) * 0.05);
-      hoop.mesh.quaternion.copy(hoop.facing).premultiply(tilt);
-      hoop.mesh.scale.setScalar(
-        (0.8 + 0.2 * appear) * (1 + hoop.pulse * 0.025),
-      );
-      hoop.material.opacity = appear;
-      hoop.material.color.lerpColors(hoop.color, failure, hoop.failure * 0.9);
-      hoop.material.emissive.copy(hoop.material.color);
-      hoop.material.emissiveIntensity =
-        Math.max(hoop.pulse * 0.8, hoop.failure) * (dark ? 0.8 : 0.35);
+      for (const { mesh, material, color, pulse, failure, tag } of hoop.bands) {
+        const lit = Math.max(pulse, failure);
+        mesh.position.copy(hoop.position);
+        mesh.quaternion.copy(hoop.facing).premultiply(tilt);
+        mesh.scale.setScalar((0.8 + 0.2 * appear) * (1 + lit * 0.05));
+        material.opacity = appear;
+        // Quickly, because the colors in between are neither.
+        const rejected = smoothstep(0.2, 0.4, failure);
+        material.color.lerpColors(color, failureColor, rejected);
+        material.emissive.copy(material.color);
+        material.emissiveIntensity =
+          Math.max(pulse * (1 - rejected), failure * 0.3) * (dark ? 0.9 : 0.45);
+        tag?.style.setProperty('--lit', pulse.toFixed(2));
+      }
       place(hoopLabels[i], hoop.label, true);
     });
     leaves.forEach((leaf, i) => place(routeLabels[i], leaf, false));
@@ -686,9 +755,9 @@ export function createScene(options: SceneOptions): HeroScene {
     shared.reveal.value = Math.min(1.1, shared.reveal.value + dt * 0.9);
     shared.focusAmount.value +=
       (focusTarget - shared.focusAmount.value) * (1 - Math.exp(-dt * 10));
-    for (const hoop of hoops) {
-      hoop.pulse *= Math.exp(-dt * 5);
-      hoop.failure *= Math.exp(-dt * 3.5);
+    for (const band of allBands) {
+      band.pulse *= Math.exp(-dt * 5);
+      band.failure *= Math.exp(-dt * 3.5);
     }
     if ((nextRequest -= dt) <= 0) {
       send(Math.floor(Math.random() * strandCount));
@@ -745,7 +814,7 @@ export function createScene(options: SceneOptions): HeroScene {
     // One still frame with traffic on the strands.
     fire();
     for (let i = 0; i < 48; i++) advance(0.05);
-    for (const hoop of hoops) hoop.pulse = hoop.failure = 0;
+    for (const band of allBands) band.pulse = band.failure = 0;
   }
   render();
   resizeObserver.observe(canvas);
@@ -782,10 +851,13 @@ export function createScene(options: SceneOptions): HeroScene {
       document.removeEventListener('visibilitychange', update);
       removeEventListener('pointermove', onPointerMove);
       strandGeometry.dispose();
-      band.dispose();
       requestTexture.dispose();
-      for (const material of [lines, halo, ...hoops.map((h) => h.material)])
+      lines.dispose();
+      halo.dispose();
+      for (const { mesh, material } of allBands) {
+        mesh.geometry.dispose();
         material.dispose();
+      }
       renderer.dispose();
     },
   };

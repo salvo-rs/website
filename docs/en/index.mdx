@@ -1,11 +1,11 @@
 ---
 pageType: home
-description: Salvo is a Rust web framework made of plain async functions. See routing, middleware, OpenAPI, HTTP/3 and testing in short programs.
+description: 'The Rust web framework best suited to AI: few concepts, one way to write them, types checked by the compiler. See routing, middleware, OpenAPI, testing and HTTP/3 in short programs.'
 
 hero:
   name: Salvo
-  text: A Rust web framework made of plain functions
-  tagline: Write an async function and you have a handler. Attach the same function to a router and you have middleware. OpenAPI, TLS, HTTP/3 and WebSocket are a Cargo feature away.
+  text: The Rust web framework best suited to AI
+  tagline: Few concepts, one way to write them, and a compiler that checks the types. Easy for agents to get right, easy for people to read.
   actions:
     - theme: brand
       text: Quick start
@@ -15,13 +15,52 @@ hero:
       link: /guide/cheatsheet
 ---
 
-## Routers form a tree, middleware are its hoops
+## One tree shows the whole application
 
-The animation shows this program. A request passes the middleware attached with `hoop`, follows the tree to the handler that matches, and the response takes the same way back. Middleware is an ordinary function too: return an error, and the request goes no further.
+Routers are the tree, middleware are the hoops around it. A hoop holds the trunk or a single branch, and hoops nest. The animation draws this program.
 
-[Router](/guide/concepts/router) and [Middleware](/guide/concepts/middleware)
+[Router](/guide/concepts/router)
 
 ```rust
+fn app() -> Router {
+    Router::new()
+        .hoop(log_duration) // before + after
+        .hoop(set_nosniff) // after
+        .hoop(require_login) // before
+        .push(
+            Router::with_path("articles")
+                .hoop(max_concurrency(100)) // before + after
+                .get(list_articles)
+                .post(create_article)
+                .push(
+                    Router::with_path("{id:num}")
+                        .hoop(load_article) // before
+                        .get(show_article)
+                        .delete(delete_article),
+                ),
+        )
+        .push(Router::with_path("chat").get(chat))
+        .push(
+            Router::with_path("files/{**path}")
+                .hoop(Compression::new()) // after
+                .get(StaticDir::new(["files"])),
+        )
+}
+```
+
+## Middleware, on the way in and on the way out
+
+An async function runs before the handler, after it, or both. Whether and where it calls `call_next` makes the difference.
+
+[Middleware](/guide/concepts/middleware)
+
+```rust
+use std::time::Instant;
+
+use salvo::http::header::{HeaderValue, X_CONTENT_TYPE_OPTIONS};
+use salvo::prelude::*;
+
+// Before: without call_next, the next handler runs when this one returns
 #[handler]
 async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), StatusError> {
     let user = find_user(req).await.ok_or_else(StatusError::unauthorized)?;
@@ -29,29 +68,36 @@ async fn require_login(req: &mut Request, depot: &mut Depot) -> Result<(), Statu
     Ok(())
 }
 
-fn app() -> Router {
-    Router::new()
-        .hoop(Logger::new())
-        .hoop(max_concurrency(100))
-        .hoop(require_login)
-        .push(
-            Router::with_path("articles")
-                .get(list_articles)
-                .post(create_article)
-                .push(
-                    Router::with_path("{id:num}")
-                        .get(show_article)
-                        .delete(delete_article),
-                ),
-        )
-        .push(Router::with_path("chat").get(chat))
-        .push(Router::with_path("files/{**path}").get(StaticDir::new(["files"])))
+// After: call_next comes first, then the response is ready to change
+#[handler]
+async fn set_nosniff(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    ctrl.call_next(req, depot, res).await;
+    res.headers_mut()
+        .insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+}
+
+// Before and after: code on both sides of call_next
+#[handler]
+async fn log_duration(
+    req: &mut Request,
+    depot: &mut Depot,
+    res: &mut Response,
+    ctrl: &mut FlowCtrl,
+) {
+    let start = Instant::now();
+    ctrl.call_next(req, depot, res).await;
+    println!("{} took {:?}", req.uri().path(), start.elapsed());
 }
 ```
 
-## The signature is the API documentation
+## The signature is the documentation
 
-Parameters, bodies and responses move from the function signature into the OpenAPI document, so there is no second description to maintain. Swagger UI, Scalar, RapiDoc and ReDoc are built in.
+Parameters, bodies and responses live in the function signature, and the OpenAPI document follows from it. Swagger UI, Scalar, RapiDoc and ReDoc are built in.
 
 [OpenAPI](/guide/features/openapi) and [Schemas](/guide/features/openapi-schema)
 
@@ -79,9 +125,45 @@ async fn main() {
 }
 ```
 
+## Written, then verified
+
+`TestClient` runs the whole application in memory: no port to open, no middleware skipped. People and agents can test as they write.
+
+[Testing](/guide/topics/testing)
+
+```rust
+use salvo::test::TestClient;
+
+#[tokio::test]
+async fn visitors_cannot_read_articles() {
+    let service = Service::new(app());
+    let res = TestClient::get("http://localhost/articles")
+        .send(&service)
+        .await;
+
+    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
+    // The rejected response still passes the outer middleware
+    assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+}
+```
+
+## Documentation that agents can read
+
+Every page has a Markdown version: add `.md` to its URL, or send `Accept: text/markdown`. Every Rust block compiles with the version it names.
+
+[Use Salvo with AI](/guide/ai)
+
+```bash
+# One page as Markdown
+curl https://salvo.rs/guide/concepts/router.md
+
+# An index of all pages
+curl https://salvo.rs/llms.txt
+```
+
 ## Certificates and HTTP/3 in one listener
 
-`acme` orders certificates from Let's Encrypt and renews them, `quinn` serves HTTP/3 on the same port. No proxy is needed in front.
+`acme` obtains certificates and renews them, `quinn` serves HTTP/3 on the same port. No proxy is needed in front.
 
 [TLS and HTTP/3](/guide/topics/tls-and-http3)
 
@@ -96,31 +178,9 @@ let acceptor = TcpListener::new("0.0.0.0:443")
 Server::new(acceptor).serve(app()).await;
 ```
 
-## Tests need no port
+## The usual parts, when you need them
 
-`TestClient` sends requests to the whole application in memory, middleware included.
-
-[Testing](/guide/topics/testing)
-
-```rust
-use salvo::test::{ResponseExt, TestClient};
-
-#[tokio::test]
-async fn visitors_cannot_read_articles() {
-    let service = Service::new(app());
-    let mut res = TestClient::get("http://localhost/articles")
-        .add_header("accept", "application/json", true)
-        .send(&service)
-        .await;
-
-    assert_eq!(res.status_code, Some(StatusCode::UNAUTHORIZED));
-    assert!(res.take_string().await.unwrap().contains("Unauthorized"));
-}
-```
-
-## The usual parts are included
-
-Each one is a Cargo feature that is off until you need it. [Cargo features](/guide/cargo-features) lists them all.
+They come as Cargo features, so you compile only what you use. [Cargo features](/guide/cargo-features) lists them all.
 
 - **Security** [JWT](/guide/features/jwt-auth), [Basic authentication](/guide/features/basic-auth), [Sessions](/guide/features/session), [CSRF](/guide/features/csrf), [CORS](/guide/features/cors)
 - **Traffic** [Rate limiter](/guide/features/rate-limiter), [Concurrency limiter](/guide/features/concurrency-limiter), [Timeout](/guide/features/timeout), [Size limiter](/guide/features/size-limiter)
@@ -128,17 +188,3 @@ Each one is a Cargo feature that is off until you need it. [Cargo features](/gui
 - **Real-time** [Server-sent events](/guide/features/sse), [WebSocket](/guide/features/websocket), [WebTransport](/guide/features/webtransport)
 - **Files** [Static files](/guide/features/serve-static), [Resumable uploads](/guide/features/tus), [Reverse proxy](/guide/features/proxy)
 - **Operations** [Logging](/guide/features/logging), [OpenTelemetry](/guide/features/open-telemetry), [Request ID](/guide/features/request-id), [Graceful shutdown](/guide/topics/graceful-shutdown)
-
-## Written for people and for agents
-
-Every page is also available as Markdown: add `.md` to its URL, or send `Accept: text/markdown`. Every Rust block in this documentation compiles with the version it names.
-
-[Use Salvo with AI](/guide/ai)
-
-```bash
-# One page as Markdown
-curl https://salvo.rs/guide/concepts/router.md
-
-# An index of all pages
-curl https://salvo.rs/llms.txt
-```

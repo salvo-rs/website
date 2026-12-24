@@ -8,6 +8,15 @@
   --rp-c-brand-tint: #1576b91f;
 }
 
+/* Comments explain the code here, so they have to be readable. */
+html:root {
+  --shiki-token-comment: #68707a;
+}
+
+html:root.rp-dark {
+  --shiki-token-comment: #929aa4;
+}
+
 ::selection {
   background: color-mix(in srgb, #1b9554 28%, transparent);
 }
