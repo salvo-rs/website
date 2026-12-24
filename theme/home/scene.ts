@@ -76,6 +76,8 @@ const FOV = 30;
 const TRUNK_HOOP = 0.86;
 const BRANCH_HOOP = 0.4;
 const REJECTION_CHANCE = 0.07;
+/** Distance over which a request slows down before it turns around. */
+const BRAKING = 0.055;
 
 type Phase = 'in' | 'wait' | 'out';
 interface Trip {
@@ -84,12 +86,16 @@ interface Trip {
   delay: number;
   phase: Phase;
   position: number;
+  /** Speed when nothing is in the way, and the current velocity. */
   speed: number;
+  velocity: number;
   /** Where the trip turns around: the handler, or a hoop that rejects it. */
   turn: number;
   /** Index of that hoop. */
   rejectedBy: number | null;
   wait: number;
+  /** From 0 for a request to 1 for a response. */
+  answered: number;
 }
 
 const PALETTE = {
@@ -125,6 +131,16 @@ const PALETTE = {
   },
 };
 
+// The light of a request is a round head with a tail that grows with its speed,
+// so that it draws together where it turns around.
+const GLOW = /* glsl */ `
+  float glowAt(vec4 request, float progress) {
+    float behind = request.x - progress;
+    float tail = 0.009 + 0.034 * max(0.0, behind > 0.0 ? request.y : -request.y);
+    return request.w * exp((0.005 - sqrt(behind * behind + 0.000025)) / tail);
+  }
+`;
+
 const VERTEX = /* glsl */ `
   attribute vec3 direction;
   attribute float side;
@@ -136,25 +152,29 @@ const VERTEX = /* glsl */ `
   uniform vec2 viewport;
   uniform float lineWidth;
   uniform float glowWidth;
+  uniform float time;
+  uniform float visibility[ROUTES];
 
   varying float vSide;
   varying float vProgress;
-  varying float vRoute;
+  varying float vVisibility;
   flat varying int vStrand;
 
-  float glowAt(vec4 request) {
-    float behind = (request.x - progress) * request.y;
-    return request.w * (behind >= 0.0 ? exp(-behind * 26.0) : smoothstep(-0.012, 0.0, behind));
-  }
+  ${GLOW}
 
   void main() {
     vStrand = int(strand);
     float glow = 0.0;
     for (int slot = 0; slot < ${SLOTS}; slot++)
-      glow = max(glow, glowAt(texelFetch(requests, ivec2(slot, vStrand), 0)));
+      glow = max(glow, glowAt(texelFetch(requests, ivec2(slot, vStrand), 0), progress));
+    // Comes to a point where the strand ends.
+    glow *= 1.0 - 0.9 * smoothstep(0.965, 1.0, progress);
 
-    vec4 here = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    vec4 next = projectionMatrix * modelViewMatrix * vec4(position + direction * 0.05, 1.0);
+    // The strands drift a little, but not where they meet the labels.
+    float phase = progress * 11.0 - time * 0.8 + strand * 0.45;
+    vec3 drift = vec3(0.0, sin(phase), cos(phase * 0.8)) * 0.035 * (1.0 - smoothstep(0.7, 0.96, progress));
+    vec4 here = projectionMatrix * modelViewMatrix * vec4(position + drift, 1.0);
+    vec4 next = projectionMatrix * modelViewMatrix * vec4(position + drift + direction * 0.05, 1.0);
     vec2 along = (next.xy / next.w - here.xy / here.w) * viewport;
     vec2 normal = normalize(vec2(-along.y, along.x) + 1e-6);
     here.xy += normal * side * (lineWidth + glowWidth * glow) / viewport * here.w;
@@ -162,7 +182,7 @@ const VERTEX = /* glsl */ `
 
     vSide = side;
     vProgress = progress;
-    vRoute = route;
+    vVisibility = visibility[int(route)];
   }
 `;
 
@@ -177,29 +197,28 @@ const FRAGMENT = /* glsl */ `
   uniform float glowAlpha;
   uniform float reveal;
   uniform float softness;
-  uniform float focusRoute;
-  uniform float focusAmount;
 
   varying float vSide;
   varying float vProgress;
-  varying float vRoute;
+  varying float vVisibility;
   flat varying int vStrand;
+
+  ${GLOW}
 
   void main() {
     vec3 color = mix(startColor, endColor, smoothstep(0.25, 0.95, vProgress));
     float alpha = strandAlpha;
     for (int slot = 0; slot < ${SLOTS}; slot++) {
       vec4 request = texelFetch(requests, ivec2(slot, vStrand), 0);
-      float behind = (request.x - vProgress) * request.y;
-      float glow = request.w * (behind >= 0.0 ? exp(-behind * 26.0) : smoothstep(-0.006, 0.0, behind));
-      vec3 tint = request.z < 0.5 ? requestColor : request.z < 1.5 ? responseColor : failureColor;
+      float glow = glowAt(request, vProgress);
+      vec3 tint = mix(requestColor, request.z < 0.0 ? failureColor : responseColor, abs(request.z));
       color = mix(color, tint, min(1.0, glow * 2.5));
       alpha = max(alpha, glow * glowAlpha);
     }
     alpha *= 1.0 - smoothstep(1.0 - softness, 1.0, abs(vSide));
     alpha *= smoothstep(0.0, 0.16, vProgress);
     alpha *= 1.0 - smoothstep(reveal - 0.04, reveal, vProgress);
-    if (abs(vRoute - focusRoute) > 0.5) alpha *= 1.0 - 0.75 * focusAmount;
+    alpha *= vVisibility;
     if (alpha < 0.003) discard;
     gl_FragColor = vec4(color, alpha);
   }
@@ -210,6 +229,24 @@ const smoothstep = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)];
+
+/** Follows `to` at a rate that does not depend on the frame rate. */
+const follow = (from: number, to: number, rate: number, dt: number) =>
+  to + (from - to) * Math.exp(-rate * dt);
+
+/** A light that swells and fades instead of switching on and off. */
+class Glow {
+  value = 0;
+  private charge = 0;
+
+  add(amount: number) {
+    this.charge += (1 - this.charge) * amount;
+  }
+  step(dt: number) {
+    this.charge = follow(this.charge, 0, 2.6, dt);
+    this.value = follow(this.value, this.charge, 9, dt);
+  }
+}
 
 /** Raw sRGB, because the strands are written to the canvas as they are. */
 function srgb(hex: string) {
@@ -257,8 +294,8 @@ export function createScene(options: SceneOptions): HeroScene {
   key.position.set(-3, 6, 7);
   scene.add(sky, key);
 
-  // One texel per request: position, direction, kind (request, response,
-  // failure) and strength.
+  // One texel per request: position, velocity from -1 to 1, kind (0 for a
+  // request, 1 for a response, -1 for a rejection) and strength.
   const requestData = new Float32Array(strandCount * SLOTS * 4);
   const requestTexture = new DataTexture(
     requestData,
@@ -278,11 +315,12 @@ export function createScene(options: SceneOptions): HeroScene {
     startColor: { value: new Color() },
     endColor: { value: new Color() },
     reveal: { value: options.reducedMotion ? 1.1 : 0 },
-    focusRoute: { value: -1 },
-    focusAmount: { value: 0 },
+    visibility: { value: tree.map(() => 1) },
+    time: { value: 0 },
   };
   const strandMaterial = (uniforms: Record<string, number>) =>
     new ShaderMaterial({
+      defines: { ROUTES: tree.length },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       uniforms: {
@@ -341,8 +379,8 @@ export function createScene(options: SceneOptions): HeroScene {
         mesh,
         material,
         color: new Color(),
-        pulse: 0,
-        failure: 0,
+        pulse: new Glow(),
+        failure: new Glow(),
         tag: hoopLabels[i].querySelector<HTMLElement>(`[data-runs="${runs}"]`),
       };
     });
@@ -359,14 +397,30 @@ export function createScene(options: SceneOptions): HeroScene {
   });
   const allBands = hoops.flatMap(({ bands }) => bands);
   function light(hoop: number, runs: Runs, effect: 'pulse' | 'failure') {
-    const band = hoops[hoop].bands.find((b) => b.runs === runs);
-    if (band) band[effect] = 1;
+    const { bands, on } = hoops[hoop];
+    // There is much more traffic on the trunk than on a branch.
+    const amount = effect === 'failure' ? 1 : on ? 0.6 : 0.3;
+    bands.find((band) => band.runs === runs)?.[effect].add(amount);
   }
+  /** The status codes next to the labels. */
+  const statuses = new Map(
+    [...hoopLabels, ...routeLabels].map((label) => [
+      label,
+      {
+        element: label.querySelector<HTMLElement>('[data-status]')!,
+        remaining: 0,
+        opacity: 0,
+      },
+    ]),
+  );
   const failureColor = new Color();
+  const betweenColor = new Color();
   const leaves = tree.map(() => new Vector3());
   /** The hoops around each strand and the progress at which it passes them. */
   const passes: { hoop: number; at: number }[][] = [];
 
+  /** Share of the full resolution, lowered when frames take too long. */
+  let quality = 1;
   let width = 0;
   let height = 0;
   let distance = 1;
@@ -382,7 +436,7 @@ export function createScene(options: SceneOptions): HeroScene {
     distance = height / unit / 2 / Math.tan((FOV / 2) * (Math.PI / 180));
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
     renderer.setSize(width, height, false);
     shared.viewport.value.set(width, height);
 
@@ -598,6 +652,7 @@ export function createScene(options: SceneOptions): HeroScene {
     halo.needsUpdate = true;
     for (const { color, runs } of allBands) color.set(colors[runs]);
     failureColor.set(dark ? '#ff6a33' : '#d9480f');
+    betweenColor.set(dark ? '#b9a58f' : '#d8c3ae');
     sky.color.set(colors.sky);
     sky.groundColor.set(colors.ground);
     sky.intensity = colors.ambient;
@@ -623,24 +678,20 @@ export function createScene(options: SceneOptions): HeroScene {
       delay,
       phase: 'in',
       position: 0.04,
-      speed: 0.3 + Math.random() * 0.1,
+      speed: 0.32 + Math.random() * 0.06,
+      velocity: 0,
       turn: rejection?.at ?? 1,
       rejectedBy: rejection?.hoop ?? null,
-      wait: 0.12 + Math.random() * 0.3,
+      wait: rejection ? 0.05 : 0.08 + Math.random() * 0.2,
+      answered: 0,
     });
   }
 
-  function flash(label: HTMLElement, status: number) {
-    const element = label.querySelector<HTMLElement>('[data-status]');
-    if (!element) return;
-    element.textContent = String(status);
-    element.dataset.status = status < 400 ? 'ok' : 'error';
-    if (options.reducedMotion) return;
-    element.getAnimations().forEach((animation) => animation.cancel());
-    element.animate(
-      [{ opacity: 1 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }],
-      { duration: 1400, easing: 'ease-out', fill: 'forwards' },
-    );
+  function flash(label: HTMLElement, code: number) {
+    const status = statuses.get(label)!;
+    status.element.textContent = String(code);
+    status.element.dataset.status = code < 400 ? 'ok' : 'error';
+    status.remaining = 1;
   }
 
   function advance(dt: number) {
@@ -649,7 +700,10 @@ export function createScene(options: SceneOptions): HeroScene {
       if ((trip.delay -= dt) > 0) return true;
       const from = trip.position;
       if (trip.phase === 'in') {
-        trip.position = Math.min(trip.turn, trip.position + trip.speed * dt);
+        // Brakes in time, but always arrives.
+        const left = (trip.turn - trip.position) / BRAKING;
+        trip.velocity = trip.speed * Math.min(1, Math.max(0.05, left));
+        trip.position = Math.min(trip.turn, from + trip.velocity * dt);
         for (const { hoop, at } of passes[trip.strand])
           if (from < at && trip.position >= at) light(hoop, 'before', 'pulse');
         if (trip.position >= trip.turn) {
@@ -657,10 +711,10 @@ export function createScene(options: SceneOptions): HeroScene {
           if (trip.rejectedBy !== null) {
             light(trip.rejectedBy, 'before', 'failure');
             flash(hoopLabels[trip.rejectedBy], hoops[trip.rejectedBy].rejects!);
-            trip.wait = 0.05;
           }
         }
       } else if (trip.phase === 'wait') {
+        trip.velocity = follow(trip.velocity, 0, 12, dt);
         if ((trip.wait -= dt) <= 0) {
           trip.phase = 'out';
           if (trip.rejectedBy === null) {
@@ -669,23 +723,25 @@ export function createScene(options: SceneOptions): HeroScene {
           }
         }
       } else {
-        trip.position -= trip.speed * 1.15 * dt;
+        trip.velocity = follow(trip.velocity, -trip.speed * 1.1, 4.5, dt);
+        trip.position += trip.velocity * dt;
         // A hoop that rejected the request is where the trip turned, so only
         // the ones outside of it see the response.
         for (const { hoop, at } of passes[trip.strand])
-          if (from > at && trip.position <= at) light(hoop, 'after', 'pulse');
+          if (from > at && trip.position <= at && hoop !== trip.rejectedBy)
+            light(hoop, 'after', 'pulse');
         if (trip.position <= 0.02) {
           used[trip.strand * SLOTS + trip.slot] = 0;
           return false;
         }
       }
-      const out = trip.phase === 'out';
+      if (trip.phase !== 'in') trip.answered = follow(trip.answered, 1, 9, dt);
       requestData.set(
         [
           trip.position,
-          out ? -1 : 1,
-          !out ? 0 : trip.rejectedBy === null ? 1 : 2,
-          trip.phase === 'wait' ? 0.75 : 1,
+          trip.velocity / trip.speed,
+          trip.rejectedBy === null ? trip.answered : -trip.answered,
+          1,
         ],
         (trip.strand * SLOTS + trip.slot) * 4,
       );
@@ -696,7 +752,7 @@ export function createScene(options: SceneOptions): HeroScene {
 
   function fire() {
     for (let strand = 0; strand < strandCount; strand++)
-      send(strand, Math.random() * 0.45);
+      send(strand, Math.random() * 0.8);
   }
 
   // Frames
@@ -709,13 +765,15 @@ export function createScene(options: SceneOptions): HeroScene {
   let time = 0;
   let nextRequest = 1.2;
   let nextSalvo = 0.5;
-  let focusTarget = 0;
+  let focused: number | null = null;
+  const visibilityOf = (route: number) =>
+    focused === null || focused === route ? 1 : 0.25;
 
   function place(label: HTMLElement, position: Vector3, centered: boolean) {
     projected.copy(position).project(camera);
     const x = ((projected.x + 1) / 2) * width;
     const y = ((1 - projected.y) / 2) * height;
-    label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${centered ? '-50%' : '10px'}, -50%)`;
+    label.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(${centered ? '-50%' : '10px'}, -50%)`;
   }
 
   function render() {
@@ -729,35 +787,57 @@ export function createScene(options: SceneOptions): HeroScene {
       const appear = smoothstep(progress, progress + 0.2, shared.reveal.value);
       tilt.setFromAxisAngle(upright, Math.sin(time * 0.5 + i * 1.9) * 0.05);
       for (const { mesh, material, color, pulse, failure, tag } of hoop.bands) {
-        const lit = Math.max(pulse, failure);
+        const lit = Math.max(pulse.value, failure.value);
         mesh.position.copy(hoop.position);
         mesh.quaternion.copy(hoop.facing).premultiply(tilt);
-        mesh.scale.setScalar((0.8 + 0.2 * appear) * (1 + lit * 0.05));
+        mesh.scale.setScalar((0.8 + 0.2 * appear) * (1 + lit * 0.035));
         material.opacity = appear;
-        // Quickly, because the colors in between are neither.
-        const rejected = smoothstep(0.2, 0.4, failure);
-        material.color.lerpColors(color, failureColor, rejected);
+        // By way of a pale tone, because purple is between blue and orange.
+        const rejected = smoothstep(0.05, 0.35, failure.value);
+        if (rejected < 0.5)
+          material.color.lerpColors(color, betweenColor, rejected * 2);
+        else
+          material.color.lerpColors(
+            betweenColor,
+            failureColor,
+            rejected * 2 - 1,
+          );
         material.emissive.copy(material.color);
         material.emissiveIntensity =
-          Math.max(pulse * (1 - rejected), failure * 0.3) * (dark ? 0.9 : 0.45);
-        tag?.style.setProperty('--lit', pulse.toFixed(2));
+          Math.max(pulse.value * (1 - rejected), failure.value * 0.3) *
+          (dark ? 1.1 : 0.55);
+        tag?.style.setProperty('--lit', pulse.value.toFixed(3));
       }
       place(hoopLabels[i], hoop.label, true);
     });
+    for (const { element, opacity } of statuses.values())
+      element.style.opacity = opacity.toFixed(3);
     leaves.forEach((leaf, i) => place(routeLabels[i], leaf, false));
     renderer.render(scene, camera);
   }
 
   function step(dt: number) {
     time += dt;
+    shared.time.value = time;
     const ease = 1 - Math.exp(-dt * 3);
     view.lerp(pointer, ease);
     shared.reveal.value = Math.min(1.1, shared.reveal.value + dt * 0.9);
-    shared.focusAmount.value +=
-      (focusTarget - shared.focusAmount.value) * (1 - Math.exp(-dt * 10));
-    for (const band of allBands) {
-      band.pulse *= Math.exp(-dt * 5);
-      band.failure *= Math.exp(-dt * 3.5);
+    const visibility = shared.visibility.value;
+    visibility.forEach((value, route) => {
+      visibility[route] = follow(value, visibilityOf(route), 8, dt);
+    });
+    for (const { pulse, failure } of allBands) {
+      pulse.step(dt);
+      failure.step(dt);
+    }
+    for (const status of statuses.values()) {
+      const showing = (status.remaining -= dt) > 0;
+      status.opacity = follow(
+        status.opacity,
+        showing ? 1 : 0,
+        showing ? 14 : 4,
+        dt,
+      );
     }
     if ((nextRequest -= dt) <= 0) {
       send(Math.floor(Math.random() * strandCount));
@@ -775,9 +855,38 @@ export function createScene(options: SceneOptions): HeroScene {
   let visible = true;
   let frame = 0;
   let last = 0;
+
+  // Draws fewer pixels when the frame rate stays low, unless that does not help
+  // because something else limits it, such as a power saving mode.
+  let adapting = true;
+  let slowRate = 0;
+  let watchedFrames = 0;
+  let watchedSince = 0;
+  function adapt(now: number) {
+    watchedFrames++;
+    const seconds = (now - watchedSince) / 1000;
+    if (!adapting || seconds < 3) return;
+    const rate = watchedFrames / seconds;
+    watchedFrames = 0;
+    watchedSince = now;
+    if (slowRate && rate < slowRate * 1.15) {
+      quality += 0.25;
+      adapting = false;
+    } else if (rate < 40 && quality > 0.5) {
+      quality -= 0.25;
+      slowRate = rate;
+    } else {
+      slowRate = 0;
+      return;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
+  }
+
   function loop(now: number) {
     frame = requestAnimationFrame(loop);
-    step(Math.min(0.05, (now - last) / 1000));
+    adapt(now);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    step(dt);
     last = now;
     render();
   }
@@ -786,12 +895,14 @@ export function createScene(options: SceneOptions): HeroScene {
     if (run === running) return;
     running = run;
     if (run) {
-      last = performance.now();
+      last = watchedSince = performance.now();
+      watchedFrames = 0;
       frame = requestAnimationFrame(loop);
     } else cancelAnimationFrame(frame);
   }
 
   function resize() {
+    if (canvas.clientWidth === width && canvas.clientHeight === height) return;
     layout();
     render();
   }
@@ -814,7 +925,6 @@ export function createScene(options: SceneOptions): HeroScene {
     // One still frame with traffic on the strands.
     fire();
     for (let i = 0; i < 48; i++) advance(0.05);
-    for (const band of allBands) band.pulse = band.failure = 0;
   }
   render();
   resizeObserver.observe(canvas);
@@ -826,17 +936,13 @@ export function createScene(options: SceneOptions): HeroScene {
   return {
     setDark,
     focus(route) {
-      if (route !== null) {
-        shared.focusRoute.value = route;
-        if (running)
-          for (let i = 0; i < 3; i++)
-            send(route * STRANDS_PER_ROUTE + i * 3, i * 0.12);
-      }
-      focusTarget = route === null ? 0 : 1;
+      focused = route;
       if (!running) {
-        shared.focusAmount.value = focusTarget;
+        shared.visibility.value = tree.map((_, i) => visibilityOf(i));
         render();
-      }
+      } else if (route !== null)
+        for (let i = 0; i < 3; i++)
+          send(route * STRANDS_PER_ROUTE + i * 3, i * 0.12);
     },
     fire,
     setPlaying(value) {
