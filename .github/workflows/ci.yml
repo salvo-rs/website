@@ -3,44 +3,62 @@ name: CI
 on:
   push:
     branches: [main]
-    paths:
-      - "codes/**"
   pull_request:
-    branches: [main]
-    paths:
-      - "codes/**"
 
-env:
-  CARGO_TERM_COLOR: always
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
-    name: Cargo Check
+  site:
+    name: Site
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@v7
         with:
-          toolchain: "1.94"
+          fetch-depth: 0 # "Last updated" comes from the git history
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:docs
+      - run: pnpm check:types
+      - run: pnpm check:format
+      - run: pnpm test
+      - run: pnpm build
+
+  snippets:
+    name: Rust snippets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Read the minimum Rust version
+        id: salvo
+        run: echo "msrv=$(jq -r .msrv salvo.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.salvo.outputs.msrv }}
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: codes
+          workspaces: snippets -> ../target/snippets-build
 
-      - name: cargo check
-        working-directory: codes
-        run: cargo check --workspace
-
-      - name: Check the quick-start examples as standalone projects
-        run: |
-          project="$RUNNER_TEMP/hello"
-          mkdir -p "$project/src"
-          for example in hello hello-h3; do
-            cp "codes/$example/Cargo.toml" "$project/Cargo.toml"
-            cp "codes/$example/src/main.rs" "$project/src/main.rs"
-            if [ "$example" = hello-h3 ]; then
-              (cd "$project" && sh "$GITHUB_WORKSPACE/codes/hello-h3/generate-local-cert.sh")
-            fi
-            cargo check --manifest-path "$project/Cargo.toml"
-          done
+      - run: node scripts/check-rust.mjs --test

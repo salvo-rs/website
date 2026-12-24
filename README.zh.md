@@ -1,65 +1,43 @@
-# Salvo 网站项目
+# Salvo 文档
 
-这是 Salvo 的官方文档项目，基于 [Rspress](https://rspress.dev/) 构建。
+[Salvo](https://github.com/salvo-rs/salvo) Web 框架官方文档 <https://salvo.rs> 的源码，提供英文和简体中文两种语言，对应 Salvo 2.0.0-rc.3。
 
-## 环境准备
+[English](README.md)
 
-本项目使用 [pnpm](https://pnpm.io/) 作为包管理器和运行时环境。在开始之前，请确保已安装 pnpm：
+## 开发
 
-```bash
-# 安装pnpm
-curl -fsSL https://get.pnpm.io/install.sh | sh -
-```
-
-## 安装依赖
-
-使用pnpm安装项目依赖：
+需要 Node.js 22.12 或更高版本，以及 [pnpm](https://pnpm.io/)。
 
 ```bash
 pnpm install
+pnpm dev        # http://localhost:3000
+pnpm build      # 输出到 doc_build/，有死链时构建失败
 ```
 
-## 项目结构
-
-本项目包含以下主要目录：
-
-- `docs`: 文档源文件目录，包含所有 Salvo 的官方文档内容
-- `utils`: 实用工具脚本目录，用于辅助文档生成和维护的各种脚本
-- `codes`: Salvo 库仓库中的示例代码，直接从 Salvo 主仓库复制而来
-
-## 翻译文档
-
-设置 `MOONSHOT_API_KEY`、`DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY` 之一，执行 `pnpm translate`。脚本会向所选服务发送源文档，提交前请检查差异并预览页面。
-
-`utils/locales.json` 指定各语言的翻译来源。脚本会保留没有末尾摘要标记的已有文档。删除标记即可转为人工维护。翻译失败或翻译期间文件发生变化时，命令会返回非零退出码。执行 `pnpm test:utils` 可离线运行测试。
-
-## 开发指南
-
-启动开发服务器：
+## 检查
 
 ```bash
-pnpm run dev
+pnpm check:docs   # 两种语言的结构和代码一致，版本号和 feature 正确
+pnpm check:rust   # 用文档对应的 Salvo 版本编译所有 Rust 代码块（需要 Rust）
+pnpm test         # 脚本自身的测试
 ```
 
-构建生产版本：
+加上页面名可以只检查一个页面：`pnpm check:rust concepts/router`。
 
-```bash
-pnpm run build
-```
+## 目录
 
-本地预览生产构建：
+| 路径 | 内容 |
+| --- | --- |
+| `docs/en`、`docs/zh-hans` | 文档页面。`_nav.json` 和 `_meta.json` 决定导航和顺序 |
+| `docs/public` | 静态文件、重定向和 `robots.txt` |
+| `snippets` | 编译 Rust 代码块所需的依赖和公共定义 |
+| `scripts` | 各项检查、`llms.txt` 生成和版本升级 |
+| `theme` | 配色和首页 |
+| `netlify` | 向发送 `Accept: text/markdown` 的客户端返回 Markdown |
+| `salvo.json` | 文档对应的 Salvo 版本、最低 Rust 版本和 feature 列表 |
 
-```bash
-pnpm run preview
-```
+## 参与贡献
 
-## 贡献指南
+[AGENTS.md](AGENTS.md) 说明了页面的写法，对人和编程 Agent 同样适用。请在同一个 PR 中同时修改两种语言。
 
-我们欢迎每一位对 Salvo 感兴趣的开发者参与文档的改进和完善。您可以通过以下方式贡献：
-
-- 提交错误修复或文档更新
-- 改进现有文档的内容和结构
-
-提交贡献前，请确保您的更改符合项目的风格和标准。
-
-感谢您对 Salvo 项目的支持！
+要让文档对应新的 Salvo 版本，运行 `pnpm bump <版本号>`。

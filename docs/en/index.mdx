@@ -2,33 +2,60 @@
 pageType: home
 
 hero:
+  badge:
+    text: 2.0.0-rc.3
+    link: https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3
   name: Salvo
-  text: A Perfect Rust Web Framework
-  tagline: Simple yet powerful, you'll fall in love at first sight
+  text: A Rust web framework made of plain functions
+  tagline: Write an async function and you have a handler. Attach the same function to a router and you have middleware. OpenAPI, TLS, HTTP/3 and WebSocket are a Cargo feature away.
   actions:
     - theme: brand
-      text: Quick Start
-      link: ./guide/quick-start
+      text: Quick start
+      link: /guide/quick-start
     - theme: alt
-      text: Donate
-      link: ./donate
+      text: Cheat sheet
+      link: /guide/cheatsheet
 features:
-  - title: So Simple You'll Fall in Love Instantly
-    details: While other Rust frameworks leave you wrestling with complex language features and type gymnastics, often failing to compile, Salvo is intuitive and easy to master—whether you're a beginner or a seasoned developer.
-    icon: ❤️
-  - title: Powerful and Practical Features
-    details: "Despite its simplicity, Salvo remains robust and feature-rich, offering built-in support for Multipart, OpenAPI, HTTP2/3, LetsEncrypt, flexible data parsing, and many other practical functionalities."
-    icon: 🛠️
-  - title: Lightning-Fast Performance
-    details: Powered by Rust, Salvo delivers exceptional performance. Compared to frameworks in most other languages, it's like they're firing a pistol one shot at a time, while you unleash a sustained barrage with a heavy machine gun.
-    icon: 🚀
-  - title: A Routing System Like No Other
-    details: Salvo features a unique routing system that supports infinite nesting, offering convenience, flexibility, and efficiency. Use it however you like—nest it, navigate anywhere—and experience unparalleled freedom and exhilaration.
-    icon: 🧭
-  - title: Minimalist Middleware System
-    details: In Salvo, middleware and handlers are unified as Handlers, creating a harmonious and streamlined approach. The framework also provides a rich and flexible set of official middleware implementations to meet diverse application needs.
-    icon: 🔌
-  - title: Rock-Solid Stability
-    details: Rust's safety mechanisms ensure your website runs reliably without crashes, giving you peace of mind. Spend more time enjoying life and less time frantically fixing servers.
-    icon: 🛡️
+  - title: Handlers are functions
+    details: Take the parameters you need, in any order. Return a string, JSON, a Result, or your own type.
+    link: /guide/concepts/handler
+  - title: Routers are trees
+    details: Nest routers without limit and attach middleware to any branch. Path parameters read like {id}.
+    link: /guide/concepts/router
+  - title: OpenAPI from your types
+    details: Parameters, bodies and responses are documented from the function signature, with four viewers built in.
+    link: /guide/features/openapi
+  - title: HTTP/1, HTTP/2 and HTTP/3
+    details: Certificates from files or from Let's Encrypt, QUIC next to TCP on one server, WebTransport included.
+    link: /guide/topics/tls-and-http3
+  - title: Middleware included
+    details: Authentication, sessions, CORS, rate limits, caching, compression, static files, proxying and tracing.
+    link: /guide/features/
+  - title: Made for AI agents
+    details: Every page is also Markdown, indexed in llms.txt, and every Rust snippet compiles against this release.
+    link: /guide/ai
 ---
+
+```rust title="src/main.rs"
+use salvo::oapi::extract::PathParam;
+use salvo::prelude::*;
+
+/// Greet someone by name.
+#[endpoint]
+async fn hello(name: PathParam<String>) -> String {
+    format!("Hello, {name}!")
+}
+
+#[tokio::main]
+async fn main() {
+    let router = Router::with_path("hello/{name}").get(hello);
+    let doc = OpenApi::new("Hello API", "1.0.0").merge_router(&router);
+    let router = Router::new()
+        .push(router)
+        .push(doc.into_router("/openapi.json"))
+        .push(SwaggerUi::new("/openapi.json").into_router("/docs"));
+
+    let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
+    Server::new(acceptor).serve(router).await;
+}
+```

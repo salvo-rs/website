@@ -2,33 +2,60 @@
 pageType: home
 
 hero:
+  badge:
+    text: 2.0.0-rc.3
+    link: https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3
   name: Salvo
-  text: 一个完美的 Rust Web 框架
-  tagline: 不一样的设计哲学带来不一样的使用体验
+  text: 简单直接的 Rust Web 框架
+  tagline: 写一个异步函数就是 Handler，把它挂到 Router 上就是中间件。OpenAPI、TLS、HTTP/3 和 WebSocket 都只需启用一个 Cargo Feature。
   actions:
     - theme: brand
       text: 快速开始
-      link: ./guide/quick-start
+      link: /guide/quick-start
     - theme: alt
-      text: 捐献金子
-      link: ./donate
+      text: 速查表
+      link: /guide/cheatsheet
 features:
-  - title: 简单得让你一见钟情
-    details: 其他 Rust 框架是在你掌握复杂的 Rust 语言功能，做完各种类型体操后依然不能正常编译， 而 Salvo 却善解人意，不管是新手还是老司机都可以轻松驾驭.
-    icon: ❤️
-  - title: 强大实用的功能
-    details: "虽然使用简单, 但是功能依旧强大, 内置 Multipart, OpenAPI，HTTP2/3, LetsEncrypt, 灵活的数据解析...等等实用功能."
-    icon: 🛠️
-  - title: 风驰电掣的性能
-    details: 在 Rust 的加持下, 性能爆表. 与其他大多数语言的框架对比, 就像是他们使着小手枪一枪一枪地打, 你直接就掏出了你的大机关枪持久输出.
-    icon: 🚀
-  - title: 从未见过的路由系统
-    details: Salvo 拥有与众不同的路由系统, 可以无限嵌套, 使用方便, 灵活, 高效. 你可以用各种姿势随心所欲地使用它, 想套就套，想去哪就去哪，带给你前所未有的极致快感.
-    icon: 🧭
-  - title: 极简的中间件系统
-    details: Salvo 中中间件和处理句柄都是 Handler, 两者合二为一, 和谐统一. 并且官方提供丰富且灵活的中间件实现，满足多种应用场景需求.
-    icon: 🔌
-  - title: 运行稳定无忧
-    details: Rust 的安全机制, 让你的网站上线后持久不崩, 没有后顾之忧. 你有更多的时间享受幸福生活, 而不是啪啪啪地敲键盘抢救服务器.
-    icon: 🛡️
+  - title: Handler 就是函数
+    details: 需要哪些参数就写哪些，顺序随意。可以返回字符串、JSON、Result，或者自己的类型。
+    link: /guide/concepts/handler
+  - title: Router 是一棵树
+    details: 路由可以无限嵌套，中间件可以挂在任意分支上。路径参数写作 {id}。
+    link: /guide/concepts/router
+  - title: 从类型生成 OpenAPI
+    details: 参数、请求体和响应的文档都来自函数签名，内置四种文档界面。
+    link: /guide/features/openapi
+  - title: HTTP/1、HTTP/2 与 HTTP/3
+    details: 证书可以来自文件，也可以自动向 Let's Encrypt 申请。QUIC 与 TCP 共用一个服务器，支持 WebTransport。
+    link: /guide/topics/tls-and-http3
+  - title: 自带常用中间件
+    details: 认证、Session、CORS、限流、缓存、压缩、静态文件、反向代理和链路追踪。
+    link: /guide/features/
+  - title: 为 AI 准备
+    details: 每个页面都有 Markdown 版本，由 llms.txt 索引，所有 Rust 代码都用当前版本编译过。
+    link: /guide/ai
 ---
+
+```rust title="src/main.rs"
+use salvo::oapi::extract::PathParam;
+use salvo::prelude::*;
+
+/// 按名字打招呼。
+#[endpoint]
+async fn hello(name: PathParam<String>) -> String {
+    format!("Hello, {name}!")
+}
+
+#[tokio::main]
+async fn main() {
+    let router = Router::with_path("hello/{name}").get(hello);
+    let doc = OpenApi::new("Hello API", "1.0.0").merge_router(&router);
+    let router = Router::new()
+        .push(router)
+        .push(doc.into_router("/openapi.json"))
+        .push(SwaggerUi::new("/openapi.json").into_router("/docs"));
+
+    let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
+    Server::new(acceptor).serve(router).await;
+}
+```

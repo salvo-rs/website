@@ -1,10 +1,9 @@
 [
   "index",
   "quick-start",
-  {
-    "type": "divider",
-    "dashed": false
-  },
+  "cheatsheet",
+  "cargo-features",
+  "ai",
   {
     "type": "dir",
     "name": "concepts",
@@ -15,7 +14,7 @@
   {
     "type": "dir",
     "name": "topics",
-    "label": "Topics",
+    "label": "Tasks",
     "collapsible": true,
     "collapsed": false
   },
@@ -26,15 +25,5 @@
     "collapsible": true,
     "collapsed": false
   },
-  {
-    "type": "dir",
-    "name": "ecology",
-    "label": "Ecosystem",
-    "collapsible": true,
-    "collapsed": false
-  },
-  {
-    "type": "divider",
-    "dashed": false
-  }
+  "ecosystem"
 ]

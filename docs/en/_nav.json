@@ -1,8 +1,8 @@
 [
   {
     "text": "Guide",
-    "link": "/guide/",
-    "activeMatch": "/guide/"
+    "link": "/guide/quick-start",
+    "activeMatch": "/guide/[^/]*$"
   },
   {
     "text": "Concepts",
@@ -10,17 +10,38 @@
     "activeMatch": "/guide/concepts/"
   },
   {
+    "text": "Tasks",
+    "link": "/guide/topics/",
+    "activeMatch": "/guide/topics/"
+  },
+  {
     "text": "Features",
     "link": "/guide/features/",
     "activeMatch": "/guide/features/"
   },
   {
-    "text": "API-Docs",
-    "link": "https://docs.rs/salvo/latest/salvo/"
-  },
-  {
-    "text": "Donate",
-    "link": "/donate/",
-    "activeMatch": "/donate/"
+    "text": "2.0.0-rc.3",
+    "items": [
+      {
+        "text": "API reference",
+        "link": "https://docs.rs/salvo/2.0.0-rc.3/salvo/"
+      },
+      {
+        "text": "Examples",
+        "link": "https://github.com/salvo-rs/salvo/tree/v2.0.0-rc.3/examples"
+      },
+      {
+        "text": "Release notes",
+        "link": "https://github.com/salvo-rs/salvo/releases/tag/v2.0.0-rc.3"
+      },
+      {
+        "text": "llms.txt",
+        "link": "https://salvo.rs/llms.txt"
+      },
+      {
+        "text": "Donate",
+        "link": "/donate"
+      }
+    ]
   }
 ]

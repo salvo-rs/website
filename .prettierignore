@@ -1,4 +1,11 @@
-# Lock files
-package-lock.json
+node_modules/
+doc_build/
+target/
 pnpm-lock.yaml
-yarn.lock
+
+# Prettier pads tables, which costs readers of the raw Markdown tokens
+*.md
+*.mdx
+
+# Must equal the templates printed on the page
+snippets/assets/
