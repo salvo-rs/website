@@ -10,7 +10,6 @@ export default (request: Request) => {
 
 export const config = {
   path: '/*',
-  method: ['GET', 'HEAD'],
   header: { accept: 'text/markdown' },
   onError: 'bypass',
 };
