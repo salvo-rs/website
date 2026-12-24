@@ -6,7 +6,7 @@ The source of <https://salvo.rs>, the documentation of the [Salvo](https://githu
 
 ## Development
 
-You need Node.js 22.12 or later and [pnpm](https://pnpm.io/).
+You need Node.js 22.18 or later and [pnpm](https://pnpm.io/).
 
 ```bash
 pnpm install

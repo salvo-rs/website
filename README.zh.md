@@ -6,7 +6,7 @@
 
 ## 开发
 
-需要 Node.js 22.12 或更高版本，以及 [pnpm](https://pnpm.io/)。
+需要 Node.js 22.18 或更高版本，以及 [pnpm](https://pnpm.io/)。
 
 ```bash
 pnpm install
