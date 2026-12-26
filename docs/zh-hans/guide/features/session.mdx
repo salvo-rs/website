@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-提供对 `Session` 支持的中间件.
+## 会话存储
 
-## 什么是Session
+会话可在多次请求间保存状态。使用 `CookieStore` 时，浏览器通过带签名的 Cookie 保存数据。签名不能隐藏内容，请勿在示例中存入敏感信息。
 
-Session是在服务器端存储的一段用户数据，通常用于跟踪用户状态和保存临时数据。在Web应用中，Session能够解决HTTP协议无状态的问题，让服务器能够识别来自同一用户的多次请求。
+## 记住显示名称
 
-## Salvo中的Session使用
+本例只保存用户偏好，不验证身份。通过 `SessionDepotExt` 访问会话，调用 `insert`、`get` 和 `remove` 保存、读取和移除名称。Askama 在渲染 HTML 时自动转义名称。
 
-在Salvo中，Session中间件提供了简单的API来读取和写入会话数据。通过`SessionDepot`可以获取会话实例，通过`get`、`set`、`remove`等方法可以管理会话数据。
+## 本地运行
 
-## 常见用途
+在 `codes/` 目录设置至少 64 字节的随机密钥 `SESSION_SECRET`，启动后访问 `http://127.0.0.1:8698/`。下方命令每次生成新密钥，如需重启后沿用已有 Cookie，请保留相同的密钥。
 
-- 用户身份验证与登录状态管理
-- 表单数据暂存
-- 用户偏好设置存储
-
-_**示例代码**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">

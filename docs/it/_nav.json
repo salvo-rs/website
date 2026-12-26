@@ -20,7 +20,7 @@
   },
   {
     "text": "Dona",
-    "link": "/donate/",
-    "activeMatch": "/donate/"
+    "link": "/donate",
+    "activeMatch": "/donate"
   }
 ]

@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware, das Unterstützung für `Session` bietet.
+## Speicherung von Sitzungen
 
-## Was ist eine Sitzung
+Eine Sitzung speichert Daten über mehrere Anfragen hinweg. Bei `CookieStore` liegen sie in einem signierten Cookie im Browser. Die Signatur verbirgt den Inhalt nicht. Speichern Sie hier keine vertraulichen Daten.
 
-Eine Sitzung bezieht sich auf Benutzerdaten, die auf der Serverseite gespeichert werden, typischerweise verwendet, um den Benutzerstatus zu verfolgen und temporäre Daten zu speichern. In Webanwendungen adressiert die Sitzung die zustandslose Natur des HTTP-Protokolls, wodurch der Server mehrere Anfragen desselben Benutzers erkennen kann.
+## Anzeigenamen speichern
 
-## Verwendung von Sitzungen in Salvo
+Dieses Beispiel speichert eine Einstellung ohne Identitätsprüfung. Über `SessionDepotExt` greifen Sie auf die Sitzung zu. Mit `insert`, `get` und `remove` speichern, lesen und löschen Sie den Namen. Askama maskiert Sonderzeichen bei der HTML-Ausgabe.
 
-In Salvo bietet die Session-Middleware eine einfache API zum Lesen und Schreiben von Sitzungsdaten. Das `SessionDepot` kann verwendet werden, um eine Sitzungsinstanz zu erhalten, während Methoden wie `get`, `set` und `remove` die Verwaltung von Sitzungsdaten ermöglichen.
+## Lokal starten
 
-## Häufige Anwendungsfälle
+Setzen Sie in `codes/` einen zufälligen `SESSION_SECRET` von mindestens 64 Byte und öffnen Sie `http://127.0.0.1:8698/`. Der Befehl erzeugt bei jedem Start einen neuen Schlüssel. Behalten Sie denselben Schlüssel, um vorhandene Cookies nach einem Neustart zu akzeptieren.
 
-- Benutzerauthentifizierung und Verwaltung des Anmeldestatus
-- Temporäre Speicherung von Formulardaten
-- Speicherung von Benutzereinstellungen
-
-_**Beispielcode**_
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**Beispielcode**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:4c03e5410a4d4c13f01b56ddfd7edd2c */}
+
+{/* Auto generated, origin file hash:1a119c68a7eb745481c993eccbb5063d */}

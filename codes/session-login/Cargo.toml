@@ -7,7 +7,9 @@ rust-version.workspace = true
 
 [dependencies]
 salvo = { workspace = true, features = ["session"] }
-serde = { workspace = true, features = ["derive"] }
+askama = "0.11"
 tokio = { workspace = true, features = ["macros"] }
-tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+salvo = { workspace = true, features = ["test"] }

@@ -24,7 +24,7 @@ function readTarget(path) {
 const marker =
   /\{\/\* Auto generated, origin file hash:\s*([0-9a-f]{32})\s*\*\/\}\s*$/;
 
-async function translatePage(source, target, language, translate) {
+async function translatePage(source, target, language, translate, dryRun) {
   const input = readFileSync(source, 'utf8');
   const digest = createHash('md5').update(input).digest('hex');
   const previous = readTarget(target);
@@ -37,6 +37,7 @@ async function translatePage(source, target, language, translate) {
     }
   }
 
+  if (dryRun) return 'pending';
   const result = await translate(input, language);
   checkTranslation(input, result);
   const content =
@@ -61,17 +62,24 @@ async function translatePage(source, target, language, translate) {
   return 'translated';
 }
 
-export async function translateFolder(source, target, language, translate) {
+export async function translateFolder(
+  source,
+  target,
+  language,
+  translate,
+  { dryRun = false } = {},
+) {
   const stats = {
     translated: 0,
     unchanged: 0,
     manual: 0,
     copied: 0,
     failed: 0,
+    ...(dryRun ? { pending: 0 } : {}),
   };
 
   async function visit(from, to, copyOnly = false) {
-    mkdirSync(to, { recursive: true });
+    if (!dryRun) mkdirSync(to, { recursive: true });
     for (const file of readdirSync(from, { withFileTypes: true })) {
       const input = join(from, file.name);
       const output = join(to, file.name);
@@ -80,10 +88,14 @@ export async function translateFolder(source, target, language, translate) {
           await visit(input, output, copyOnly || file.name === 'LLMs');
         } else if (file.isFile()) {
           if (copyOnly || !/\.mdx?$/i.test(file.name)) {
-            copyFileSync(input, output);
-            stats.copied++;
+            if (!dryRun) {
+              copyFileSync(input, output);
+              stats.copied++;
+            }
           } else {
-            stats[await translatePage(input, output, language, translate)]++;
+            stats[
+              await translatePage(input, output, language, translate, dryRun)
+            ]++;
           }
         }
       } catch (error) {

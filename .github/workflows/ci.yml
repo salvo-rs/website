@@ -32,6 +32,10 @@ jobs:
         working-directory: codes
         run: cargo check --workspace
 
+      - name: Test session preferences
+        working-directory: codes
+        run: cargo test -p example-session-login
+
       - name: Check the quick-start examples as standalone projects
         run: |
           project="$RUNNER_TEMP/hello"

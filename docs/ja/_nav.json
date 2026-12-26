@@ -20,7 +20,7 @@
   },
   {
     "text": "プロジェクトへの寄付",
-    "link": "/donate/",
-    "activeMatch": "/donate/"
+    "link": "/donate",
+    "activeMatch": "/donate"
   }
 ]
