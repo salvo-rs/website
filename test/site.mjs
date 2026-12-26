@@ -77,6 +77,42 @@ test('static documentation links and fragments resolve without rewrites', () => 
   }
 });
 
+test('each llms.txt uses the same localized title as the home page', () => {
+  for (const { lang, title } of locales) {
+    const root = join('doc_build', lang === 'en' ? '' : lang);
+    const index = readFileSync(join(root, 'llms.txt'), 'utf8');
+    const home = readFileSync(join(root, 'index.html'), 'utf8');
+    assert.ok(title.trim(), lang);
+    assert.equal(index.split(/\r?\n/, 1)[0], '# ' + title, lang);
+    assert.ok(index.includes('/guide/quick-start.md'), lang);
+    assert.ok(home.includes('<title>' + title + '</title>'), lang);
+  }
+});
+
+test('all generated HTML pages share their public URL and an existing image', () => {
+  for (const file of files) {
+    if (!file.endsWith('.html')) continue;
+    const html = readFileSync(join('doc_build', file), 'utf8');
+    const head = html.split('</head>', 1)[0];
+    const meta = (key) => {
+      const tags = Array.from(
+        head.matchAll(/<meta property="og:(url|image)" content="([^"]+)"/g),
+      ).filter(([, name]) => name === key);
+      assert.equal(tags.length, 1, file + ' og:' + key);
+      return new URL(tags[0][2]);
+    };
+    // Share the destination of each legacy redirect.
+    const canonical = file
+      .replace(/donate\/index\.html$/, 'donate.html')
+      .replace(/index\.html$/, '');
+    assert.equal(meta('url').href, 'https://salvo.rs/' + canonical, file);
+    const image = meta('image');
+    assert.equal(image.origin, 'https://salvo.rs', file);
+    assert.match(image.pathname, /\.(?:png|jpe?g)$/);
+    assert.ok(files.has(pathFor(image)), file);
+  }
+});
+
 test('donation page supports navigation, refresh, direct links and old bookmarks', async (t) => {
   const page = await openPage(t, 1440);
   await page.goto(origin + '/guide/quick-start.html', {
@@ -85,6 +121,12 @@ test('donation page supports navigation, refresh, direct links and old bookmarks
   await page.getByRole('link', { name: 'Donate', exact: true }).first().click();
   await page.waitForURL(origin + '/donate.html');
   await page.getByRole('heading', { name: 'Sponsorship Project' }).waitFor();
+  await page
+    .locator(
+      'head meta[property="og:url"][content="https://salvo.rs/donate.html"]',
+    )
+    .waitFor({ state: 'attached' });
+  assert.equal(await page.locator('head meta[property="og:url"]').count(), 1);
   assert.equal((await page.reload()).status(), 200);
   assert.equal((await page.goto(origin + '/ja/donate.html')).status(), 200);
   await page.goto(origin + '/ja/donate/index.html');

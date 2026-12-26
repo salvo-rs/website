@@ -1,43 +1,43 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import locales from './utils/locales.json';
 import { defineConfig } from '@rspress/core';
-import { pluginOpenGraph } from 'rsbuild-plugin-open-graph';
+import { shareImage, shareUrl } from './utils/share';
 
-const siteUrl = 'https://salvo.rs/';
 const docRepoBaseUrl = 'https://github.com/salvo-rs/website/tree/main/docs';
 
 export default defineConfig({
   plugins: [
     {
-      name: 'legacy-donation-links',
+      name: 'localized-publication',
       async afterBuild(config, isProd) {
         if (!isProd) return;
-        for (const { lang } of locales) {
+        for (const { lang, title } of locales) {
           const prefix = lang === config.lang ? '' : lang;
-          const dir = join(config.outDir ?? 'doc_build', prefix, 'donate');
+          const root = join(config.outDir ?? 'doc_build', prefix);
+          // Rspress 2.0.2 uses the global title for every llms.txt. Setting
+          // that title would also override localized HTML page titles.
+          const index = join(root, 'llms.txt');
+          const text = await readFile(index, 'utf8');
+          if (!text.startsWith('# '))
+            throw new Error(`Missing heading in ${index}`);
+          await writeFile(
+            index,
+            text.replace(/^# .*/u, () => '# ' + title),
+          );
+
+          const dir = join(root, 'donate');
+          const url = shareUrl(prefix ? `/${prefix}/donate` : '/donate');
           await mkdir(dir, { recursive: true });
           await writeFile(
             join(dir, 'index.html'),
-            '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../donate.html"><a href="../donate.html">Salvo</a>',
+            `<!doctype html><meta charset="utf-8"><meta property="og:url" content="${url}"><meta property="og:image" content="${shareImage}"><meta http-equiv="refresh" content="0;url=../donate.html"><a href="../donate.html">Salvo</a>`,
           );
         }
       },
     },
-    pluginOpenGraph({
-      title: 'Salvo - A perfect web framework written in Rust',
-      type: 'website',
-      url: siteUrl,
-      image: 'https://salvo.rs/images/logo-text.svg',
-      description: 'Salvo - A perfect web framework written in Rust',
-      // twitter: {
-      //   site: '@salvo',
-      //   card: 'summary_large_image',
-      // },
-    }),
   ],
   root: 'docs',
-  // title: 'Salvo - A perfect web framework written in Rust',
   lang: 'en',
   // Site level i18n config. Theme text (pagination, outline, search, ...) is
   // configured in i18n.json, keyed by the same `lang` values.

@@ -1,13 +1,37 @@
 import {
+  Head,
   normalizeHrefInRuntime,
   useLocation,
   usePage,
   useSite,
 } from '@rspress/core/runtime';
-import { useHoverGroup as useOriginalGroup } from '@rspress/core/theme-original';
+import {
+  Layout as OriginalLayout,
+  type LayoutProps,
+  useHoverGroup as useOriginalGroup,
+} from '@rspress/core/theme-original';
+import { shareImage, shareUrl } from '../utils/share';
 
 export * from '@rspress/core/theme-original';
 export { LlmsViewOptions } from './MarkdownActions';
+
+export function Layout(props: LayoutProps) {
+  const { pathname } = useLocation();
+  return (
+    <OriginalLayout
+      {...props}
+      top={
+        <>
+          <Head>
+            <meta property="og:url" content={shareUrl(pathname)} />
+            <meta property="og:image" content={shareImage} />
+          </Head>
+          {props.top}
+        </>
+      }
+    />
+  );
+}
 
 // Rspress 2.0.2 removes the first path segment even when the language
 // selector points from the default locale back to itself.

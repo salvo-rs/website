@@ -48,6 +48,54 @@ test('a formatted marker skips the provider and unmarked pages stay manual', asy
   assert.equal(readFileSync(target, 'utf8'), 'edited by hand');
 });
 
+test('navigation is seeded once and human edits survive subsequent runs', async (t) => {
+  const { from, to, run } = fixture(t);
+  mkdirSync(join(from, 'guide'));
+  const paths = ['_nav.json', join('guide', '_meta.json')];
+  for (const path of paths) writeFileSync(join(from, path), '["开发指南"]');
+  const initial = await run(async () => 'Einleitung');
+  assert.equal(initial.copied, 2);
+  assert.deepEqual(initial.localizedDifferences, []);
+  for (const path of paths)
+    assert.equal(readFileSync(join(to, path), 'utf8'), '["开发指南"]');
+  const repeated = await run(assert.fail);
+  assert.equal(repeated.copied, 0);
+  assert.deepEqual(repeated.localizedDifferences, []);
+  for (const path of paths) {
+    writeFileSync(join(to, path), '["開発ガイド"]');
+    writeFileSync(join(from, path), '["指南"]');
+  }
+  for (const dryRun of [true, false]) {
+    const stats = await translateFolder(from, to, '日本語', assert.fail, {
+      dryRun,
+    });
+    assert.equal(stats.copied, 0);
+    assert.equal(stats.failed, 0);
+    assert.deepEqual(stats.localizedDifferences.sort(), paths);
+    for (const path of paths)
+      assert.equal(readFileSync(join(to, path), 'utf8'), '["開発ガイド"]');
+  }
+});
+
+test('only explicitly shared resources are synchronized', async (t) => {
+  const { from, to, run } = fixture(t);
+  mkdirSync(join(from, 'LLMs'));
+  writeFileSync(join(from, 'LLMs', 'guide.md'), 'shared');
+  writeFileSync(join(from, 'img.png'), 'image');
+  writeFileSync(join(from, 'custom.json'), 'source');
+  writeFileSync(join(from, 'LLMs', 'custom.json'), 'source');
+  const stats = await run(async () => 'translated');
+  assert.equal(stats.failed, 0);
+  assert.equal(stats.copied, 2);
+  assert.equal(stats.skipped, 2);
+  assert.equal(readFileSync(join(to, 'LLMs', 'guide.md'), 'utf8'), 'shared');
+  assert.equal(readFileSync(join(to, 'img.png'), 'utf8'), 'image');
+  assert.deepEqual(readdirSync(join(to, 'LLMs')), ['guide.md']);
+  writeFileSync(join(to, 'custom.json'), 'local');
+  await run(assert.fail);
+  assert.equal(readFileSync(join(to, 'custom.json'), 'utf8'), 'local');
+});
+
 test('provider selection is explicit when multiple keys exist', async (t) => {
   const keys = {
     OPENAI_API_KEY: 'one',

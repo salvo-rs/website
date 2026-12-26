@@ -31,7 +31,6 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "rsbuild-plugin-google-analytics": "^1.0.5",
-    "rsbuild-plugin-open-graph": "^1.1.2",
     "@rstest/browser": "^0.9.7",
     "@testing-library/dom": "^10.0.0",
     "playwright": "^1.49.1"
