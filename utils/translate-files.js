@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  constants,
   copyFileSync,
   mkdirSync,
   readFileSync,
@@ -8,8 +9,24 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { checkTranslation } from './translation-structure.js';
+
+// Seed navigation once for a new language. Existing labels and ordering
+// belong to that locale, even if the source later changes.
+function seedConfig(input, output, dryRun) {
+  if (!dryRun) {
+    try {
+      copyFileSync(input, output, constants.COPYFILE_EXCL);
+      return 'copied';
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  const local = readTarget(output);
+  if (local === null) return 'missing';
+  return local === readFileSync(input, 'utf8') ? 'same' : 'different';
+}
 
 function readTarget(path) {
   try {
@@ -74,6 +91,8 @@ export async function translateFolder(
     unchanged: 0,
     manual: 0,
     copied: 0,
+    localizedDifferences: [],
+    skipped: 0,
     failed: 0,
     ...(dryRun ? { pending: 0 } : {}),
   };
@@ -87,15 +106,27 @@ export async function translateFolder(
         if (file.isDirectory()) {
           await visit(input, output, copyOnly || file.name === 'LLMs');
         } else if (file.isFile()) {
-          if (copyOnly || !/\.mdx?$/i.test(file.name)) {
+          const markdown = /\.mdx?$/i.test(file.name);
+          if (file.name === '_nav.json' || file.name === '_meta.json') {
+            const status = seedConfig(input, output, dryRun);
+            if (status === 'copied') stats.copied++;
+            if (status === 'different') {
+              stats.localizedDifferences.push(relative(target, output));
+            }
+          } else if (markdown && !copyOnly) {
+            stats[
+              await translatePage(input, output, language, translate, dryRun)
+            ]++;
+          } else if (
+            markdown ||
+            /\.(png|jpe?g|gif|svg|webp|avif)$/i.test(file.name)
+          ) {
             if (!dryRun) {
               copyFileSync(input, output);
               stats.copied++;
             }
           } else {
-            stats[
-              await translatePage(input, output, language, translate, dryRun)
-            ]++;
+            stats.skipped++;
           }
         }
       } catch (error) {

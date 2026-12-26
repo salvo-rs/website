@@ -65,9 +65,6 @@ importers:
       rsbuild-plugin-google-analytics:
         specifier: ^1.0.5
         version: 1.0.5(@rsbuild/core@2.0.0-beta.1(core-js@3.47.0))
-      rsbuild-plugin-open-graph:
-        specifier: ^1.1.2
-        version: 1.1.2(@rsbuild/core@2.0.0-beta.1(core-js@3.47.0))
 
 packages:
 
@@ -1688,14 +1685,6 @@ packages:
 
   rsbuild-plugin-google-analytics@1.0.5:
     resolution: {integrity: sha512-1qSMjmH3HBNMIyrRjBFHQKmTdL86VNc42HjL3z25z4k4n+N7+cl9UvpD5ou3G6YAn1jNJ2GS2pia+PKNyaTzmg==}
-    peerDependencies:
-      '@rsbuild/core': ^1.0.0 || ^2.0.0-0
-    peerDependenciesMeta:
-      '@rsbuild/core':
-        optional: true
-
-  rsbuild-plugin-open-graph@1.1.2:
-    resolution: {integrity: sha512-CNVtaoiS+tcFP8ge7nlnlgnynnGnHdRnFujYBDMeYtw9hYB7mFTzF4Yr3K+q0LQjYHqeNIeeApmC0LCUXqIulg==}
     peerDependencies:
       '@rsbuild/core': ^1.0.0 || ^2.0.0-0
     peerDependenciesMeta:
@@ -4161,10 +4150,6 @@ snapshots:
       glob: 10.5.0
 
   rsbuild-plugin-google-analytics@1.0.5(@rsbuild/core@2.0.0-beta.1(core-js@3.47.0)):
-    optionalDependencies:
-      '@rsbuild/core': 2.0.0-beta.1(core-js@3.47.0)
-
-  rsbuild-plugin-open-graph@1.1.2(@rsbuild/core@2.0.0-beta.1(core-js@3.47.0)):
     optionalDependencies:
       '@rsbuild/core': 2.0.0-beta.1(core-js@3.47.0)
 

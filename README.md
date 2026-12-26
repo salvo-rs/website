@@ -35,6 +35,8 @@ Preview the destination, model and pending page counts with `pnpm translate --pr
 
 Incomplete provider responses and changes to front matter keys, heading levels, code fences, tabs, table rows or reference labels fail the translation before it replaces the current page. A matching source digest also triggers a structural check. If that check fails, repair the saved translation against its source and run `pnpm test:utils` again. Review translated prose separately.
 
+The first run seeds missing `_nav.json` and `_meta.json` files. Edit their labels locally. Subsequent runs preserve those files and list differing paths in `localizedDifferences`, including during preview. Review those paths when the source navigation changes. The tool synchronizes images across locales and copies Markdown from `LLMs/` verbatim. It skips other non-document files.
+
 ## Development Guide
 
 Start the development server:
