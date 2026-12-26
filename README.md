@@ -33,6 +33,8 @@ Run `pnpm translate` with one of `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` or `OPEN
 
 `utils/locales.json` lists the source language for each generated locale. Existing pages without a trailing source digest are treated as manually maintained. Remove the marker to protect a page from regeneration. A failed translation or an edit during translation makes the command exit unsuccessfully. Run `pnpm test:utils` for offline tests.
 
+Incomplete provider responses and changes to front matter keys, heading levels, code fences, tabs, table rows or reference labels fail the translation before it replaces the current page. A matching source digest also triggers a structural check. If that check fails, repair the saved translation against its source and run `pnpm test:utils` again. Review translated prose separately.
+
 ## Development Guide
 
 Start the development server:

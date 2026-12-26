@@ -10,6 +10,10 @@ Salvo fornisce integrazione OpenAPI (modificata da [utoipa](https://github.com/j
 
 Poiché i nomi dei tipi Rust possono essere lunghi e non sempre adatti all'uso in OpenAPI, `salvo-oapi` fornisce il tipo `Namer`, che consente di personalizzare le regole per modificare i nomi dei tipi in OpenAPI secondo necessità.
 
+```bash
+cargo add salvo --features oapi
+```
+
 _**Codice di Esempio**_
 
 <Tabs>
@@ -80,6 +84,96 @@ Puoi usare `#[derive(ToSchema)]` per definire strutture di dati:
 struct Pet {
     id: u64,
     name: String,
+}
+```
+
+Per le varianti senza dati, `ToSchema` genera un elenco di valori. `rename_all` ne determina la grafia.
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+/// Pet kind
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PetKind {
+    /// Dog
+    Dog,
+    /// Cat
+    Cat,
+    /// Bird
+    Bird,
+}
+```
+
+Schema OpenAPI generato
+
+```json
+{
+  "type": "string",
+  "enum": ["dog", "cat", "bird"]
+}
+```
+
+Le varianti con dati usano `oneOf` per impostazione predefinita.
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PaymentMethod {
+    /// Cash payment
+    Cash,
+    /// Card payment
+    Card { card_number: String, cvv: String },
+    /// E-wallet
+    Wallet(String),
+}
+```
+
+Serde supporta tag interni, tag adiacenti e la rappresentazione `untagged`.
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+// Internally tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type")]
+enum Event {
+    Click { x: i32, y: i32 },
+    KeyPress { key: String },
+}
+
+// Adjacently tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", content = "data")]
+enum Message {
+    Text(String),
+    Image { url: String, width: u32 },
+}
+```
+
+Un campo può avere come tipo un’enumerazione.
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum Status {
+    Active,
+    Inactive,
+    Pending,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+struct User {
+    name: String,
+    status: Status,
 }
 ```
 
@@ -212,9 +306,286 @@ I seguenti attributi possono essere utilizzati sui campi della struttura `#[salv
 
 - `with_schema = ...` utilizza un riferimento a una funzione per creare uno _`schema`_ invece dello _`schema`_ predefinito. La funzione deve soddisfare la definizione `fn() -> Into<RefOr<Schema>>`. Non riceve alcun parametro e deve restituire qualsiasi valore che possa essere convertito in `RefOr<Schema>`.
 
-- `additional_properties = ...` è utilizzato per definire tipi a forma libera per `map`, come [`HashMap`](https://doc.rust-lang.org/std/collections/hash_map/struct.HashMap.html) e [`BTreeMap`](https://doc.rust-lang.org/std/collections/struct.BTreeMap.html). I tipi a forma libera consentono di utilizzare qualsiasi tipo nei valori della mappa. I formati supportati sono _`additional_properties`_ e _`additional_properties = true`_.
+- Con `additional_properties = true`, i valori di una `HashMap` o di una `BTreeMap` possono essere di qualsiasi tipo.
 
-#### Regole di nullabilità e obbligatorietà dei campi
+#### Campi obbligatori e valori nulli
 
-Alcune delle regole per la nullabilità e l'obbligatorietà degli attributi dei campi _`ToParameters`_ possono essere utilizzate anche per gli attributi dei campi _`ToSchema`_. [Vedi regole](https
-{/* Auto generated, origin file hash:92932333caa2cef840088509d50af1ef */}
+Un campo facoltativo può essere assente. Un campo che ammette valori nulli può contenere `null`. [ToSchema](https://docs.rs/salvo-oapi/latest/salvo_oapi/derive.ToSchema.html#field-nullability-and-required-rules)
+
+### Attributi Serde supportati
+
+`ToParameters` riconosce gli attributi seguenti. Gli altri possono modificare la serializzazione senza influire sulla documentazione.
+
+- Contenitore — `rename_all`, `default`
+- Campo — `rename`, `default`, `skip_serializing_if`, `with`, `skip`
+- Campo o variante — `skip_serializing`, `skip_deserializing`
+
+### Esempi
+
+`PetQuery` descrive i parametri della richiesta. `inline` incorpora lo schema di `PetKind`.
+
+```rust
+use serde::Deserialize;
+use salvo_core::prelude::*;
+use salvo_oapi::{ToParameters, ToSchema};
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PetKind {
+    Dog,
+    Cat,
+}
+
+#[derive(Deserialize, ToParameters)]
+struct PetQuery {
+    /// Name of pet
+    name: Option<String>,
+    /// Age of pet
+    age: Option<i32>,
+    /// Kind of pet
+    #[salvo(parameter(inline))]
+    kind: PetKind
+}
+
+#[salvo_oapi::endpoint(
+    parameters(PetQuery),
+    responses(
+        (status_code = 200, description = "success response")
+    )
+)]
+async fn get_pet(query: PetQuery) {
+    // ...
+}
+```
+
+`value_type` modifica il tipo mostrato nello schema senza cambiare il tipo Rust del campo.
+
+**`value_type = i64`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = i64))]
+    id: String,
+}
+```
+
+**`value_type = Object`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Object))]
+    id: String,
+}
+```
+
+**`value_type = Option<String>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Option<String>))]
+    id: String
+}
+```
+
+**`value_type = Vec<i32>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Vec<i32>))]
+    id: Vec<String>
+}
+```
+
+**`value_type = Id`**
+
+```rust
+# use salvo_oapi::{ToParameters, ToSchema};
+
+#[derive(ToSchema)]
+struct Id {
+    value: i64,
+}
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Id))]
+    id: String
+}
+```
+
+Vincoli per numeri, stringhe ed elenchi
+
+```rust
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+struct Item {
+    #[salvo(parameter(maximum = 10, minimum = 5, multiple_of = 2.5))]
+    id: i32,
+    #[salvo(parameter(max_length = 10, min_length = 5, pattern = "[a-z]*"))]
+    value: String,
+    #[salvo(parameter(max_items = 5, min_items = 1))]
+    items: Vec<String>,
+}
+```
+
+Schema personalizzato per un indirizzo di posta elettronica
+
+```rust
+# use salvo_oapi::schema::Object;
+fn custom_type() -> Object {
+    Object::new()
+        .schema_type(salvo_oapi::SchemaType::String)
+        .format(salvo_oapi::SchemaFormat::Custom(
+            "email".to_string(),
+        ))
+        .description("this is the description")
+}
+
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Query {
+    #[salvo(parameter(schema_with = custom_type))]
+    email: String,
+}
+```
+
+Per `rename_all` prevale Serde. `symbol` assegna un nome allo schema e `default` applica i valori predefiniti del tipo.
+
+## Generazione automatica della documentazione
+
+### Dichiarare i parametri con gli estrattori
+
+Salvo ricava nome, tipo e obbligatorietà da `PathParam` e `QueryParam`. La lettura manuale tramite `Request` non fornisce queste informazioni.
+
+```rust
+// ❌ BAD: Manual extraction - NO OpenAPI documentation generated
+#[endpoint]
+async fn get_user(req: &mut Request) -> Json<User> {
+    let id = req.param::<i64>("id").unwrap();  // Not documented!
+    let page = req.query::<i32>("page");        // Not documented!
+    // ...
+}
+
+// ✅ GOOD: Parameter extractors - OpenAPI documentation auto-generated
+#[endpoint]
+async fn get_user(
+    id: PathParam<i64>,           // Documented as path parameter
+    page: QueryParam<i32, false>, // Documented as optional query parameter
+) -> Json<User> {
+    // ...
+}
+```
+
+### Documentare successi ed errori con Result
+
+Per `Result<T, E>` entrambi i tipi devono implementare `Writer` ed `EndpointOutRegister`.
+
+```rust
+// ❌ LIMITED: Only success response documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Json<User> {
+    Json(User { /* ... */ })
+}
+
+// ✅ BETTER: Both success and error responses documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Result<Json<User>, StatusError> {
+    let id = id.into_inner();
+    if id <= 0 {
+        return Err(StatusError::bad_request().brief("Invalid ID"));
+    }
+    Ok(Json(User { id, name: "John".into(), email: "john@example.com".into() }))
+}
+```
+
+### Riepilogo
+
+| Forma | Parametri | Risposta |
+|---|---|---|
+| `req.param()` / `req.query()` | No | - |
+| `PathParam<T>` / `QueryParam<T>` | Sì | - |
+| `-> Json<T>` | - | Successo |
+| `-> Result<Json<T>, StatusError>` | - | Successo ed errori |
+| `-> Result<Json<T>, CustomError>` | - | Errori personalizzati |
+
+## Autenticazione in Swagger UI
+
+Registra lo schema con `OpenApi::add_security_scheme(...)`. Dichiara i requisiti con `#[endpoint(security(...))]` o `.oapi_security(...)`. Se necessario, configura il client OAuth con `SwaggerUi::oauth(...)`.
+
+<Tabs>
+<Tab label="main.rs">
+```rust file="<root>/codes/oapi-oauth2-password/src/main.rs"
+```
+</Tab>
+<Tab label="Cargo.toml">
+```toml file="<root>/codes/oapi-oauth2-password/Cargo.toml"
+```
+</Tab>
+</Tabs>
+
+`JwtAuth` protegge `/api/profile`. Per visualizzare lo schema nella finestra **Authorize** occorre dichiararlo anche in OpenAPI.
+
+### Gestione degli errori
+
+`Writer` o `Scribe` produce la risposta. `EndpointOutRegister` descrive i possibili errori nella documentazione.
+
+```rust
+use salvo::http::{StatusCode, StatusError};
+use salvo::oapi::{self, EndpointOutRegister, ToSchema};
+
+impl EndpointOutRegister for Error {
+    fn register(components: &mut oapi::Components, operation: &mut oapi::Operation) {
+        operation.responses.insert(
+            StatusCode::INTERNAL_SERVER_ERROR.as_str(),
+            oapi::Response::new("Internal server error").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::NOT_FOUND.as_str(),
+            oapi::Response::new("Not found").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::BAD_REQUEST.as_str(),
+            oapi::Response::new("Bad request").add_content("application/json", StatusError::to_schema(components)),
+        );
+    }
+}
+```
+
+Con `status_codes` puoi limitare le risposte documentate per una singola operazione.
+
+```rust
+#[endpoint(status_codes(201, 409))]
+pub async fn create_todo(new_todo: JsonBody<Todo>) -> Result<StatusCode, Error> {
+    Ok(StatusCode::CREATED)
+}
+```
+
+[to_schema]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToSchema.html
+[known_format]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.KnownFormat.html
+{/* [xml]: openapi/xml/struct.Xml.html */}
+[to_parameters]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToParameters.html
+[path_parameters]: #toparameters
+[struct]: https://doc.rust-lang.org/std/keyword.struct.html
+[style]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterStyle.html
+[in_enum]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterIn.html
+[primitive]: https://doc.rust-lang.org/std/primitive/index.html
+[serde attributes]: https://serde.rs/attributes.html
+[std_string]: https://doc.rust-lang.org/std/string/struct.String.html
+
+{/* Auto generated, origin file hash:5e9db73f0980abf517bc783d278979de */}

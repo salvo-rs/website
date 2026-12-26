@@ -296,5 +296,52 @@ async fn main() {
       );
   ```
 
-- **コード組織**：ルーティング設計は、MVCのモデル-ビュー-コントローラー階層ではなく、機能やAPIエンドポイントに基づいてコード
+- **コードの構成**　機能や API エンドポイントごとにルートを定義し、アプリケーションで組み合わせます。
+  ```rust
+  pub fn user_routes() -> Router {
+      Router::with_path("users")
+          .get(list_users)
+          .post(create_user)
+          .push(Router::with_path("{id}").get(get_user).delete(delete_user))
+  }
+
+  pub fn article_routes() -> Router {
+      Router::with_path("articles")
+          .get(list_articles)
+          .post(create_article)
+  }
+
+  let router = Router::new()
+      .push(user_routes())
+      .push(article_routes());
+  ```
+
+ルートごとに必要なコンポーネントだけを組み込めます。REST API やマイクロサービスでは、ルートの階層を見るだけで、関連するエンドポイントと共有するミドルウェアを把握できます。
+
+# Router のメソッド一覧
+
+| メソッド | 説明 |
+|---|---|
+| `new()` | ルーターを作成する |
+| `routers()/routers_mut()` | 子ルーターを参照する |
+| `hoops()/hoops_mut()` | ミドルウェアを参照する |
+| `filters()/filters_mut()` | フィルターを参照する |
+| `unshift()` | 先頭にルートを挿入する |
+| `insert()` | 指定位置にルートを挿入する |
+| `push()` | 末尾にルートを追加する |
+| `append()` | 複数のルートを追加する |
+| `then()` | メソッドチェーン内で設定を変更する |
+| `with_hoop()/hoop()` | ミドルウェアを追加する |
+| `with_hoop_when()/hoop_when()` | 条件付きミドルウェアを追加する |
+| `with_path()/path()` | パスで絞り込む |
+| `with_filter()/filter()` | フィルターを適用する |
+| `with_filter_fn()/filter_fn()` | 関数で絞り込む |
+| `scheme()` | プロトコルで絞り込む |
+| `host()/with_host()` | ホストで絞り込む |
+| `port()/with_port()` | ポートで絞り込む |
+| `get()/post()/put()` | GET、POST、PUT のルートを登録する |
+| `delete()/patch()/head()/options()` | DELETE、PATCH、HEAD、OPTIONS のルートを登録する |
+| `goal()` | ハンドラーを設定する |
+| `detect()` | リクエストがルートに一致するか判定する |
+
 {/* Auto generated, origin file hash:ba0a1eadc077c274134c7a533d887f99 */}

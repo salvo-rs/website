@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { checkTranslation } from './translation-structure.js';
 
 function readTarget(path) {
   try {
@@ -30,11 +31,14 @@ async function translatePage(source, target, language, translate) {
   if (previous !== null) {
     const match = previous.match(marker);
     if (!match) return 'manual';
-    if (match[1] === digest) return 'unchanged';
+    if (match[1] === digest) {
+      checkTranslation(input, previous.slice(0, match.index));
+      return 'unchanged';
+    }
   }
 
   const result = await translate(input, language);
-  if (!result.trim()) throw new Error('Empty translation');
+  checkTranslation(input, result);
   const content =
     result +
     (result.endsWith('\n') ? '' : '\n') +

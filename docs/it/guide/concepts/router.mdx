@@ -302,13 +302,50 @@ Le principali differenze tra i framework web progettati per il routing (come Sal
 - **Organizzazione del Codice**: La progettazione del routing tende a organizzare il codice in base alla funzionalità o agli endpoint API, piuttosto che alla stratificazione Model-View-Controller dell'MVC.
   La progettazione del routing incoraggia l'organizzazione del codice in base alla funzionalità dell'endpoint API:
   ```rust
-  // user_routes.rs - Rotta e logica di gestione relative agli utenti
   pub fn user_routes() -> Router {
       Router::with_path("users")
           .get(list_users)
           .post(create_user)
           .push(Router::with_path("{id}").get(get_user).delete(delete_user))
   }
-  
-  // article_routes.rs - Rotta e logica di gest
+
+  pub fn article_routes() -> Router {
+      Router::with_path("articles")
+          .get(list_articles)
+          .post(create_article)
+  }
+
+  let router = Router::new()
+      .push(user_routes())
+      .push(article_routes());
+  ```
+
+Ogni rotta può usare solo i componenti necessari. Nelle API REST e nei microservizi questa organizzazione rende espliciti i rapporti fra gli endpoint e i middleware che condividono.
+
+# Metodi di Router
+
+| Metodo | Descrizione |
+|---|---|
+| `new()` | Crea un router |
+| `routers()/routers_mut()` | Accede ai router figli |
+| `hoops()/hoops_mut()` | Accede ai middleware |
+| `filters()/filters_mut()` | Accede ai filtri |
+| `unshift()` | Inserisce una rotta in testa |
+| `insert()` | Inserisce una rotta nella posizione specificata |
+| `push()` | Aggiunge una rotta in coda |
+| `append()` | Aggiunge più rotte |
+| `then()` | Personalizza la configurazione nella catena di chiamate |
+| `with_hoop()/hoop()` | Aggiunge un middleware |
+| `with_hoop_when()/hoop_when()` | Aggiunge un middleware condizionale |
+| `with_path()/path()` | Filtra per percorso |
+| `with_filter()/filter()` | Applica un filtro |
+| `with_filter_fn()/filter_fn()` | Usa una funzione di filtro |
+| `scheme()` | Filtra per protocollo |
+| `host()/with_host()` | Filtra per host |
+| `port()/with_port()` | Filtra per porta |
+| `get()/post()/put()` | Registra GET, POST o PUT |
+| `delete()/patch()/head()/options()` | Registra DELETE, PATCH, HEAD o OPTIONS |
+| `goal()` | Imposta il gestore |
+| `detect()` | Verifica se la richiesta corrisponde alla rotta |
+
 {/* Auto generated, origin file hash:cff6ff452b87f5758f518db1f13a198e */}

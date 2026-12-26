@@ -323,7 +323,32 @@ Las principales diferencias entre los frameworks web diseñados con enrutamiento
       .push(article_routes());
   ```
 
-- **Ligereza**: El diseño de enrutamiento es típicamente más ligero, reduciendo conceptos y restricciones impuestos por el framework. Puedes introducir solo los componentes que necesitas sin seguir una estructura estricta del framework.
+Cada ruta puede usar solo los componentes que necesita. En una API REST o un microservicio, esta organización permite ver qué endpoints están relacionados y qué middleware comparten.
 
-El diseño de enrutamiento hace
+# Métodos de Router
+
+| Método | Descripción |
+|---|---|
+| `new()` | Crea un router |
+| `routers()/routers_mut()` | Accede a los routers hijos |
+| `hoops()/hoops_mut()` | Accede al middleware |
+| `filters()/filters_mut()` | Accede a los filtros |
+| `unshift()` | Inserta una ruta al principio |
+| `insert()` | Inserta una ruta en una posición determinada |
+| `push()` | Añade una ruta al final |
+| `append()` | Añade varias rutas |
+| `then()` | Personaliza la configuración en la cadena de llamadas |
+| `with_hoop()/hoop()` | Añade middleware |
+| `with_hoop_when()/hoop_when()` | Añade middleware condicional |
+| `with_path()/path()` | Filtra por ruta |
+| `with_filter()/filter()` | Aplica un filtro |
+| `with_filter_fn()/filter_fn()` | Usa una función de filtrado |
+| `scheme()` | Filtra por protocolo |
+| `host()/with_host()` | Filtra por host |
+| `port()/with_port()` | Filtra por puerto |
+| `get()/post()/put()` | Registra GET, POST o PUT |
+| `delete()/patch()/head()/options()` | Registra DELETE, PATCH, HEAD u OPTIONS |
+| `goal()` | Establece el manejador |
+| `detect()` | Comprueba si la petición coincide con la ruta |
+
 {/* Auto generated, origin file hash:cff6ff452b87f5758f518db1f13a198e */}
