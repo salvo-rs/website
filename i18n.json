@@ -1,4 +1,15 @@
 {
+  "markdownActions": {
+    "en": "Markdown actions",
+    "zh-hans": "Markdown 操作",
+    "zh-hant": "Markdown 操作",
+    "fr": "Actions Markdown",
+    "es": "Acciones de Markdown",
+    "ja": "Markdown の操作",
+    "de": "Markdown-Aktionen",
+    "pt": "Ações de Markdown",
+    "it": "Azioni Markdown"
+  },
   "languagesText": {
     "en": "Languages",
     "zh-hans": "语言",

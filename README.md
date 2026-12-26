@@ -29,7 +29,7 @@ This project contains the following main directories:
 
 ## Translating documentation
 
-Run `pnpm translate` with one of `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` or `OPENAI_API_KEY`. This sends source pages to the selected provider. Review the resulting diff and preview the site before committing.
+Preview the destination, model and pending page counts with `pnpm translate --provider deepseek --dry-run`. This reads local files without writing or sending anything. Choose `moonshot`, `deepseek` or `openai` and set the corresponding `MOONSHOT_API_KEY`, `DEEPSEEK_API_KEY` or `OPENAI_API_KEY`. You may omit `--provider` when exactly one key is configured. Removing `--dry-run` sends each pending source page to that service. Review the diff and preview the site before committing.
 
 `utils/locales.json` lists the source language for each generated locale. Existing pages without a trailing source digest are treated as manually maintained. Remove the marker to protect a page from regeneration. A failed translation or an edit during translation makes the command exit unsuccessfully. Run `pnpm test:utils` for offline tests.
 

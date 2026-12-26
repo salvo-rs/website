@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware que fornece suporte para `Sessão`.
+## Armazenamento das sessões
 
-## O que é Sessão
+Uma sessão mantém o estado entre solicitações. Com `CookieStore`, o navegador armazena os dados em um cookie assinado. A assinatura não oculta o conteúdo. Evite salvar dados confidenciais.
 
-Sessão refere-se aos dados do usuário armazenados no lado do servidor, normalmente usados para rastrear o estado do usuário e armazenar dados temporários. Em aplicações web, a Sessão aborda a natureza sem estado do protocolo HTTP, permitindo que o servidor reconheça múltiplas solicitações do mesmo usuário.
+## Lembrar o nome de exibição
 
-## Usando Sessão no Salvo
+Este exemplo salva uma preferência sem verificar a identidade. Use `SessionDepotExt` para acessar a sessão e `insert`, `get` e `remove` para salvar, ler e excluir o nome. O Askama escapa os caracteres especiais ao gerar o HTML.
 
-No Salvo, o middleware de Sessão oferece uma API simples para leitura e escrita de dados de sessão. O `SessionDepot` pode ser usado para obter uma instância de sessão, enquanto métodos como `get`, `set` e `remove` permitem gerenciar os dados da sessão.
+## Execução local
 
-## Casos de Uso Comuns
+Em `codes/`, defina um valor aleatório com pelo menos 64 bytes para `SESSION_SECRET` e abra `http://127.0.0.1:8698/`. O comando gera uma chave a cada execução. Mantenha a mesma chave para aceitar cookies existentes após reiniciar.
 
-- Autenticação de usuário e gerenciamento de estado de login
-- Armazenamento temporário de dados de formulário
-- Armazenamento de configurações de preferência do usuário
-
-_**Código de Exemplo**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**Código de Exemplo**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:4c03e5410a4d4c13f01b56ddfd7edd2c */}
+
+{/* Auto generated, origin file hash:1a119c68a7eb745481c993eccbb5063d */}

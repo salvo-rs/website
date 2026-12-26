@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware che fornisce supporto per `Session`.
+## Memorizzazione delle sessioni
 
-## Cos'è la Sessione
+Una sessione conserva lo stato tra le richieste. Con `CookieStore` il browser salva i dati in un cookie firmato. La firma non nasconde il contenuto. Evita di salvare dati riservati.
 
-La sessione si riferisce ai dati utente memorizzati sul lato server, tipicamente utilizzati per tracciare lo stato dell'utente e memorizzare dati temporanei. Nelle applicazioni web, la sessione affronta la natura senza stato del protocollo HTTP, consentendo al server di riconoscere più richieste provenienti dallo stesso utente.
+## Ricordare il nome visualizzato
 
-## Utilizzo della Sessione in Salvo
+Questo esempio salva una preferenza senza verificare l’identità. Accedi alla sessione con `SessionDepotExt` e usa `insert`, `get` e `remove` per salvare, leggere ed eliminare il nome. Askama esegue l’escape dei caratteri speciali durante la generazione dell’HTML.
 
-In Salvo, il middleware Session offre un'API semplice per leggere e scrivere i dati della sessione. Il `SessionDepot` può essere utilizzato per ottenere un'istanza della sessione, mentre metodi come `get`, `set` e `remove` consentono di gestire i dati della sessione.
+## Esecuzione locale
 
-## Casi d'Uso Comuni
+In `codes/` imposta un valore casuale di almeno 64 byte per `SESSION_SECRET` e apri `http://127.0.0.1:8698/`. Il comando genera una nuova chiave a ogni avvio. Conserva la stessa chiave per accettare i cookie esistenti dopo un riavvio.
 
-- Autenticazione utente e gestione dello stato di accesso
-- Memorizzazione temporanea dei dati del modulo
-- Archiviazione delle impostazioni delle preferenze dell'utente
-
-_**Codice di Esempio**_
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**Codice di Esempio**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:4c03e5410a4d4c13f01b56ddfd7edd2c */}
+
+{/* Auto generated, origin file hash:1a119c68a7eb745481c993eccbb5063d */}

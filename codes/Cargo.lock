@@ -2482,10 +2482,9 @@ dependencies = [
 name = "example-session-login"
 version = "0.1.0"
 dependencies = [
+ "askama",
  "salvo",
- "serde",
  "tokio",
- "tracing",
  "tracing-subscriber",
 ]
 

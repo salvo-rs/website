@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-提供支援 `Session` 功能的中介軟體。
+## 工作階段儲存方式
 
-## 什麼是會話
+工作階段可在多次請求間保存狀態。使用 `CookieStore` 時，瀏覽器透過帶有簽章的 Cookie 保存資料。簽章無法隱藏內容，請勿在範例中存入敏感資訊。
 
-會話是伺服器端儲存的一段使用者資料，通常用於追蹤使用者狀態和暫存臨時資料。在網頁應用中，會話能夠解決 HTTP 協定無狀態的問題，讓伺服器能夠識別來自同一使用者的多次請求。
+## 記住顯示名稱
 
-## Salvo 中的會話使用
+本例只儲存使用者偏好，不驗證身分。透過 `SessionDepotExt` 存取工作階段，呼叫 `insert`、`get` 和 `remove` 儲存、讀取及移除名稱。Askama 在產生 HTML 時自動跳脫名稱。
 
-在 Salvo 中，會話中介軟體提供了簡潔的 API 來讀取和寫入會話資料。透過 `SessionDepot` 可以取得會話實例，並使用 `get`、`set`、`remove` 等方法來管理會話資料。
+## 本機執行
 
-## 常見用途
+在 `codes/` 目錄設定至少 64 位元組的隨機金鑰 `SESSION_SECRET`，啟動後造訪 `http://127.0.0.1:8698/`。以下命令每次產生新金鑰，如需重新啟動後沿用原有 Cookie，請保留相同金鑰。
 
-- 使用者身份驗證與登入狀態管理
-- 表單資料暫存
-- 使用者偏好設定儲存
-
-_**範例程式碼**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**範例程式碼**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:f8de91b5a58a71598fb1dfee41bb6a6f */}
+
+{/* Auto generated, origin file hash:e9b05dbfadd7873c84414a1dc7ff9e35 */}

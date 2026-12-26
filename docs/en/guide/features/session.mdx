@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware providing support for `Session`.
+## Session storage
 
-## What is Session
+A session carries state between requests. With `CookieStore`, the browser holds a signed cookie containing the data. A signature does not hide its contents. Keep sensitive data out of this example.
 
-Session refers to user data stored on the server side, typically used to track user state and store temporary data. In web applications, Session addresses the stateless nature of the HTTP protocol, enabling the server to recognize multiple requests from the same user.
+## Remember a display name
 
-## Using Session in Salvo
+This example saves a preference without verifying anyone’s identity. `SessionDepotExt` provides access to the session. Use `insert`, `get` and `remove` to save, read and forget the name. Askama escapes the name when rendering HTML.
 
-In Salvo, the Session middleware offers a simple API for reading and writing session data. The `SessionDepot` can be used to obtain a session instance, while methods such as `get`, `set`, and `remove` allow for managing session data.
+## Run locally
 
-## Common Use Cases
+From `codes/`, set a random `SESSION_SECRET` of at least 64 bytes and open `http://127.0.0.1:8698/`. The command below generates a fresh secret for each run. Keep the same secret across restarts to accept existing cookies.
 
-- User authentication and login state management
-- Temporary storage of form data
-- Storage of user preference settings
-
-_**Example Code**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">

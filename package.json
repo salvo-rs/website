@@ -11,7 +11,8 @@
     "test:utils": "node --test utils/translate-files.test.js",
     "preview": "rspress preview",
     "test": "rstest",
-    "test:browser": "rstest --config=rstest.browser.config.mts"
+    "test:browser": "rstest --config=rstest.browser.config.mts",
+    "test:site": "node --test test/site.mjs"
   },
   "devDependencies": {
     "@google/genai": "^1.34.0",

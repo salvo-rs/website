@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware que proporciona soporte para `Sesión`.
+## Almacenamiento de sesiones
 
-## ¿Qué es una Sesión?
+Una sesión conserva el estado entre solicitudes. Con `CookieStore`, el navegador guarda los datos en una cookie firmada. La firma no oculta el contenido. Evita guardar datos sensibles.
 
-Una sesión se refiere a los datos del usuario almacenados en el lado del servidor, utilizados comúnmente para rastrear el estado del usuario y almacenar datos temporales. En aplicaciones web, la sesión aborda la naturaleza sin estado del protocolo HTTP, permitiendo que el servidor reconozca múltiples solicitudes del mismo usuario.
+## Recordar el nombre visible
 
-## Uso de Sesión en Salvo
+Este ejemplo guarda una preferencia sin verificar la identidad. Usa `SessionDepotExt` para acceder a la sesión y `insert`, `get` y `remove` para guardar, leer y eliminar el nombre. Askama escapa los caracteres especiales al generar el HTML.
 
-En Salvo, el middleware de Sesión ofrece una API simple para leer y escribir datos de sesión. Se puede utilizar `SessionDepot` para obtener una instancia de sesión, mientras que métodos como `get`, `set` y `remove` permiten gestionar los datos de sesión.
+## Ejecución local
 
-## Casos de Uso Comunes
+En `codes/`, configura un `SESSION_SECRET` aleatorio de al menos 64 bytes y abre `http://127.0.0.1:8698/`. El comando genera una clave nueva en cada ejecución. Conserva la misma clave para que las cookies sigan siendo válidas tras reiniciar.
 
-- Autenticación de usuarios y gestión del estado de inicio de sesión
-- Almacenamiento temporal de datos de formularios
-- Almacenamiento de configuraciones de preferencias del usuario
-
-_**Código de Ejemplo**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**Código de Ejemplo**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:4c03e5410a4d4c13f01b56ddfd7edd2c */}
+
+{/* Auto generated, origin file hash:1a119c68a7eb745481c993eccbb5063d */}

@@ -29,7 +29,7 @@ pnpm install
 
 ## 翻译文档
 
-设置 `MOONSHOT_API_KEY`、`DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY` 之一，执行 `pnpm translate`。脚本会向所选服务发送源文档，提交前请检查差异并预览页面。
+先用 `pnpm translate --provider deepseek --dry-run` 预览服务地址、模型和待翻译页数。预览只读取本地文件，不写入文件或发送请求。可选服务为 `moonshot`、`deepseek` 和 `openai`，分别使用 `MOONSHOT_API_KEY`、`DEEPSEEK_API_KEY` 和 `OPENAI_API_KEY`。仅配置一个密钥时可以省略 `--provider`。去掉 `--dry-run` 后脚本会向所选服务发送各待翻译页面的全文，提交前请检查差异并预览页面。
 
 `utils/locales.json` 指定各语言的翻译来源。脚本会保留没有末尾摘要标记的已有文档。删除标记即可转为人工维护。翻译失败或翻译期间文件发生变化时，命令会返回非零退出码。执行 `pnpm test:utils` 可离线运行测试。
 

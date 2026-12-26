@@ -13,6 +13,10 @@ import { join } from 'node:path';
 import locales from './locales.json' with { type: 'json' };
 import { translateFolder } from './translate-files.js';
 import { checkTranslation, completedText } from './translation-structure.js';
+import {
+  createTranslator,
+  translationOptions,
+} from './translation-provider.js';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'salvo-docs-'));
@@ -42,6 +46,94 @@ test('a formatted marker skips the provider and unmarked pages stay manual', asy
   writeFileSync(target, 'edited by hand');
   assert.equal((await run(assert.fail)).manual, 1);
   assert.equal(readFileSync(target, 'utf8'), 'edited by hand');
+});
+
+test('provider selection is explicit when multiple keys exist', async (t) => {
+  const keys = {
+    OPENAI_API_KEY: 'one',
+    MOONSHOT_API_KEY: 'two',
+    DEEPSEEK_API_KEY: 'three',
+  };
+  assert.throws(() => translationOptions([], {}), /provider/);
+  assert.throws(() => translationOptions([], keys), /provider/);
+  assert.throws(
+    () => translationOptions(['--provider', 'other'], keys),
+    /provider/,
+  );
+  assert.throws(
+    () => translationOptions(['--provider', 'openai'], {}),
+    /OPENAI_API_KEY/,
+  );
+  const write = t.mock.method(process.stdout, 'write', () => true);
+  const output = t.mock.method(console, 'log', () => {});
+  for (const [provider, key, baseURL] of [
+    ['moonshot', 'MOONSHOT_API_KEY', 'https://api.moonshot.cn/v1'],
+    ['deepseek', 'DEEPSEEK_API_KEY', 'https://api.deepseek.com/v1'],
+    ['openai', 'OPENAI_API_KEY', 'https://api.openai.com/v1'],
+  ]) {
+    const options = translationOptions(['--provider', provider], keys);
+    assert.deepEqual(options, translationOptions([], { [key]: keys[key] }));
+    class MockClient {
+      constructor(config) {
+        assert.equal(config.apiKey, keys[key]);
+        assert.equal(config.baseURL, baseURL);
+        assert.equal(config.logLevel, 'off');
+      }
+      chat = {
+        completions: {
+          stream: (request) => ({
+            finalChatCompletion: async () => ({
+              choices: [
+                {
+                  finish_reason: 'stop',
+                  message: { content: request.messages[1].content },
+                },
+              ],
+            }),
+          }),
+        },
+      };
+    }
+    const text = await createTranslator(options, MockClient)(
+      'private text',
+      'Italiano',
+    );
+    assert.match(text, /private text/);
+  }
+  assert.equal(output.mock.callCount(), 0);
+  assert.equal(write.mock.callCount(), 0);
+});
+
+test('a dry run counts pending documents without writes, keys or requests', async (t) => {
+  const { from, to } = fixture(t);
+  writeFileSync(join(from, 'image.png'), 'bytes');
+  const options = translationOptions(['--provider', 'openai', '--dry-run'], {});
+  const translate = createTranslator(options, assert.fail);
+  const stats = await translateFolder(from, to, 'Italiano', translate, options);
+  assert.equal(stats.pending, 1);
+  assert.equal(stats.failed, 0);
+  assert.throws(() => readdirSync(to), { code: 'ENOENT' });
+});
+
+test('provider error payloads do not reach file diagnostics', async (t) => {
+  const { run } = fixture(t);
+  const error = t.mock.method(console, 'error', () => {});
+  class MockClient {
+    chat = {
+      completions: {
+        stream: () => {
+          throw new Error('private request');
+        },
+      },
+    };
+  }
+  const options = translationOptions([], { OPENAI_API_KEY: 'one' });
+  assert.equal((await run(createTranslator(options, MockClient))).failed, 1);
+  assert.equal(error.mock.callCount(), 1);
+  assert.equal(
+    error.mock.calls[0].arguments[1].message,
+    'openai translation request failed',
+  );
 });
 
 for (const changed of ['source', 'target']) {

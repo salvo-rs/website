@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import locales from './utils/locales.json';
 import { defineConfig } from '@rspress/core';
 import { pluginOpenGraph } from 'rsbuild-plugin-open-graph';
@@ -7,6 +9,21 @@ const docRepoBaseUrl = 'https://github.com/salvo-rs/website/tree/main/docs';
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'legacy-donation-links',
+      async afterBuild(config, isProd) {
+        if (!isProd) return;
+        for (const { lang } of locales) {
+          const prefix = lang === config.lang ? '' : lang;
+          const dir = join(config.outDir ?? 'doc_build', prefix, 'donate');
+          await mkdir(dir, { recursive: true });
+          await writeFile(
+            join(dir, 'index.html'),
+            '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../donate.html"><a href="../donate.html">Salvo</a>',
+          );
+        }
+      },
+    },
     pluginOpenGraph({
       title: 'Salvo - A perfect web framework written in Rust',
       type: 'website',

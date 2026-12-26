@@ -2,23 +2,21 @@
 
 import { Tab, Tabs } from '@rspress/core/theme';
 
-Middleware fournissant la prise en charge des `Sessions`.
+## Stockage des sessions
 
-## Qu'est-ce qu'une Session
+Une session conserve un état entre les requêtes. Avec `CookieStore`, le navigateur stocke les données dans un cookie signé. La signature ne masque pas le contenu. Évitez les données sensibles.
 
-Une Session fait référence aux données utilisateur stockées côté serveur, généralement utilisées pour suivre l'état de l'utilisateur et stocker des données temporaires. Dans les applications web, la Session résout le caractère sans état du protocole HTTP, permettant au serveur de reconnaître plusieurs requêtes provenant du même utilisateur.
+## Mémoriser le nom affiché
 
-## Utilisation des Sessions dans Salvo
+Cet exemple enregistre une préférence sans vérifier l’identité. Utilisez `SessionDepotExt` pour accéder à la session, puis `insert`, `get` et `remove` pour enregistrer, lire et supprimer le nom. Askama échappe les caractères spéciaux lors du rendu HTML.
 
-Dans Salvo, le middleware Session offre une API simple pour lire et écrire les données de session. Le `SessionDepot` peut être utilisé pour obtenir une instance de session, tandis que des méthodes telles que `get`, `set` et `remove` permettent de gérer les données de session.
+## Exécution locale
 
-## Cas d'utilisation courants
+Dans `codes/`, définissez un `SESSION_SECRET` aléatoire d’au moins 64 octets et ouvrez `http://127.0.0.1:8698/`. La commande génère une nouvelle clé à chaque exécution. Conservez la même clé pour accepter les cookies existants après un redémarrage.
 
-- Authentification des utilisateurs et gestion de l'état de connexion
-- Stockage temporaire des données de formulaire
-- Stockage des préférences de l'utilisateur
-
-_**Exemple de code**_ 
+```sh
+SESSION_SECRET="$(openssl rand -hex 64)" cargo run -p example-session-login
+```
 
 <Tabs>
   <Tab label="main.rs">
@@ -30,4 +28,5 @@ _**Exemple de code**_
   ```
   </Tab>
 </Tabs>
-{/* Auto generated, origin file hash:4c03e5410a4d4c13f01b56ddfd7edd2c */}
+
+{/* Auto generated, origin file hash:1a119c68a7eb745481c993eccbb5063d */}

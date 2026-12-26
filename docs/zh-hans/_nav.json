@@ -20,7 +20,7 @@
   },
   {
     "text": "资助项目",
-    "link": "/donate/",
-    "activeMatch": "/donate/"
+    "link": "/donate",
+    "activeMatch": "/donate"
   }
 ]
