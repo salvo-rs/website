@@ -74,6 +74,96 @@ struct Pet {
 }
 ```
 
+データを持たない列挙型では、`ToSchema` が値の一覧を生成します。`rename_all` で名前の表記を指定できます。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+/// Pet kind
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PetKind {
+    /// Dog
+    Dog,
+    /// Cat
+    Cat,
+    /// Bird
+    Bird,
+}
+```
+
+生成された OpenAPI スキーマ
+
+```json
+{
+  "type": "string",
+  "enum": ["dog", "cat", "bird"]
+}
+```
+
+データを持つバリアントには既定で `oneOf` を使います。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PaymentMethod {
+    /// Cash payment
+    Cash,
+    /// Card payment
+    Card { card_number: String, cvv: String },
+    /// E-wallet
+    Wallet(String),
+}
+```
+
+Serde の内部タグ、隣接タグ、`untagged` に対応しています。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+// Internally tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type")]
+enum Event {
+    Click { x: i32, y: i32 },
+    KeyPress { key: String },
+}
+
+// Adjacently tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", content = "data")]
+enum Message {
+    Text(String),
+    Image { url: String, width: u32 },
+}
+```
+
+構造体のフィールドにも列挙型を使えます。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum Status {
+    Active,
+    Inactive,
+    Pending,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+struct User {
+    name: String,
+    status: Status,
+}
+```
+
 `#[salvo(schema(...))]` を使用してオプションの設定を定義できます：
 
 - `example = ...` は `json!(...)` を指定できます。`json!(...)` は `serde_json::json!` によって `serde_json::Value` に解析されます。
@@ -178,5 +268,287 @@ struct IdAndName(u64, String);
 - `max_items = ...` `array` 型のフィールドで許可される最大項目数を定義するために使用できます。値は非負の整数でなければなりません。
 - `min_items = ...` `array` 型のフィールドで許可される最小項目数を定義するために使用できます。値は非負の整数でなければなりません。
 - `with_schema = ...` デフォルトの _`schema`_ の代わりに関数参照を使用して作成された _`schema`_ を使用します。関数は `fn() -> Into<RefOr<Schema>>` というシグネチャを満たす必要があります。引数を受け取らず、`RefOr<Schema>` に変換可能な値を返さなければなりません。
-- `additional_properties = ...` [`HashMap`](https://doc.rust-lang.org/std/collections/hash_map/struct.HashMap.html) や [`BTreeMap`](https://doc.rust-lang.org/std/collections
-{/* Auto generated, origin file hash:0cd338da7f2e4cf2b5d77a3752808958 */}
+
+- `additional_properties = true` を指定すると、`HashMap` や `BTreeMap` の値に任意の型を使えます。
+
+#### 必須フィールドと null 値
+
+フィールドを省略できるかどうかと、値に `null` を指定できるかどうかは別々に決まります。 [ToSchema](https://docs.rs/salvo-oapi/latest/salvo_oapi/derive.ToSchema.html#field-nullability-and-required-rules)
+
+### 対応する Serde 属性
+
+`ToParameters` は次の属性を認識します。これ以外の属性がシリアライズに影響しても、ドキュメントには反映されません。
+
+- コンテナ — `rename_all`, `default`
+- フィールド — `rename`, `default`, `skip_serializing_if`, `with`, `skip`
+- フィールドまたはバリアント — `skip_serializing`, `skip_deserializing`
+
+### 使用例
+
+`PetQuery` でクエリパラメータを定義します。`inline` は `PetKind` のスキーマを直接埋め込みます。
+
+```rust
+use serde::Deserialize;
+use salvo_core::prelude::*;
+use salvo_oapi::{ToParameters, ToSchema};
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PetKind {
+    Dog,
+    Cat,
+}
+
+#[derive(Deserialize, ToParameters)]
+struct PetQuery {
+    /// Name of pet
+    name: Option<String>,
+    /// Age of pet
+    age: Option<i32>,
+    /// Kind of pet
+    #[salvo(parameter(inline))]
+    kind: PetKind
+}
+
+#[salvo_oapi::endpoint(
+    parameters(PetQuery),
+    responses(
+        (status_code = 200, description = "success response")
+    )
+)]
+async fn get_pet(query: PetQuery) {
+    // ...
+}
+```
+
+`value_type` はフィールドの Rust 型を変えずに、スキーマに表示される型を変更します。
+
+**`value_type = i64`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = i64))]
+    id: String,
+}
+```
+
+**`value_type = Object`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Object))]
+    id: String,
+}
+```
+
+**`value_type = Option<String>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Option<String>))]
+    id: String
+}
+```
+
+**`value_type = Vec<i32>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Vec<i32>))]
+    id: Vec<String>
+}
+```
+
+**`value_type = Id`**
+
+```rust
+# use salvo_oapi::{ToParameters, ToSchema};
+
+#[derive(ToSchema)]
+struct Id {
+    value: i64,
+}
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Id))]
+    id: String
+}
+```
+
+数値、文字列、リストの制約
+
+```rust
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+struct Item {
+    #[salvo(parameter(maximum = 10, minimum = 5, multiple_of = 2.5))]
+    id: i32,
+    #[salvo(parameter(max_length = 10, min_length = 5, pattern = "[a-z]*"))]
+    value: String,
+    #[salvo(parameter(max_items = 5, min_items = 1))]
+    items: Vec<String>,
+}
+```
+
+メールアドレス用のカスタムスキーマ
+
+```rust
+# use salvo_oapi::schema::Object;
+fn custom_type() -> Object {
+    Object::new()
+        .schema_type(salvo_oapi::SchemaType::String)
+        .format(salvo_oapi::SchemaFormat::Custom(
+            "email".to_string(),
+        ))
+        .description("this is the description")
+}
+
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Query {
+    #[salvo(parameter(schema_with = custom_type))]
+    email: String,
+}
+```
+
+`rename_all` は Serde の設定が優先されます。`symbol` はスキーマ名を指定し、`default` は型の既定値を適用します。
+
+## ドキュメントの自動生成
+
+### 抽出器でパラメータを宣言する
+
+Salvo は `PathParam` や `QueryParam` から名前、型、必須かどうかを判定します。`Request` から手動で値を取得すると、この情報を推論できません。
+
+```rust
+// ❌ BAD: Manual extraction - NO OpenAPI documentation generated
+#[endpoint]
+async fn get_user(req: &mut Request) -> Json<User> {
+    let id = req.param::<i64>("id").unwrap();  // Not documented!
+    let page = req.query::<i32>("page");        // Not documented!
+    // ...
+}
+
+// ✅ GOOD: Parameter extractors - OpenAPI documentation auto-generated
+#[endpoint]
+async fn get_user(
+    id: PathParam<i64>,           // Documented as path parameter
+    page: QueryParam<i32, false>, // Documented as optional query parameter
+) -> Json<User> {
+    // ...
+}
+```
+
+### Result で成功とエラーの両方を記述する
+
+`Result<T, E>` では両方の型に `Writer` と `EndpointOutRegister` を実装します。
+
+```rust
+// ❌ LIMITED: Only success response documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Json<User> {
+    Json(User { /* ... */ })
+}
+
+// ✅ BETTER: Both success and error responses documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Result<Json<User>, StatusError> {
+    let id = id.into_inner();
+    if id <= 0 {
+        return Err(StatusError::bad_request().brief("Invalid ID"));
+    }
+    Ok(Json(User { id, name: "John".into(), email: "john@example.com".into() }))
+}
+```
+
+### 生成される内容
+
+| パターン | パラメータ | レスポンス |
+|---|---|---|
+| `req.param()` / `req.query()` | なし | - |
+| `PathParam<T>` / `QueryParam<T>` | あり | - |
+| `-> Json<T>` | - | 成功のみ |
+| `-> Result<Json<T>, StatusError>` | - | 成功とエラー |
+| `-> Result<Json<T>, CustomError>` | - | 独自のエラー |
+
+## Swagger UI の認証
+
+`OpenApi::add_security_scheme(...)` で認証方式を登録します。`#[endpoint(security(...))]` または `.oapi_security(...)` で認証要件を指定します。必要に応じて `SwaggerUi::oauth(...)` で OAuth クライアントを設定します。
+
+<Tabs>
+<Tab label="main.rs">
+```rust file="<root>/codes/oapi-oauth2-password/src/main.rs"
+```
+</Tab>
+<Tab label="Cargo.toml">
+```toml file="<root>/codes/oapi-oauth2-password/Cargo.toml"
+```
+</Tab>
+</Tabs>
+
+`JwtAuth` が `/api/profile` を保護します。**Authorize** に認証方式を表示するには OpenAPI にも明示的な宣言が必要です。
+
+### エラー処理
+
+`Writer` または `Scribe` がレスポンスを生成し、`EndpointOutRegister` が想定されるエラーを文書化します。
+
+```rust
+use salvo::http::{StatusCode, StatusError};
+use salvo::oapi::{self, EndpointOutRegister, ToSchema};
+
+impl EndpointOutRegister for Error {
+    fn register(components: &mut oapi::Components, operation: &mut oapi::Operation) {
+        operation.responses.insert(
+            StatusCode::INTERNAL_SERVER_ERROR.as_str(),
+            oapi::Response::new("Internal server error").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::NOT_FOUND.as_str(),
+            oapi::Response::new("Not found").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::BAD_REQUEST.as_str(),
+            oapi::Response::new("Bad request").add_content("application/json", StatusError::to_schema(components)),
+        );
+    }
+}
+```
+
+`status_codes` でエンドポイントごとに記載するレスポンスを絞り込めます。
+
+```rust
+#[endpoint(status_codes(201, 409))]
+pub async fn create_todo(new_todo: JsonBody<Todo>) -> Result<StatusCode, Error> {
+    Ok(StatusCode::CREATED)
+}
+```
+
+[to_schema]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToSchema.html
+[known_format]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.KnownFormat.html
+{/* [xml]: openapi/xml/struct.Xml.html */}
+[to_parameters]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToParameters.html
+[path_parameters]: #toparameters
+[struct]: https://doc.rust-lang.org/std/keyword.struct.html
+[style]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterStyle.html
+[in_enum]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterIn.html
+[primitive]: https://doc.rust-lang.org/std/primitive/index.html
+[serde attributes]: https://serde.rs/attributes.html
+[std_string]: https://doc.rust-lang.org/std/string/struct.String.html
+
+{/* Auto generated, origin file hash:1802893479c4f128e6afa7ef0dc1102f */}

@@ -345,5 +345,11 @@ async fn main() {
 | | `with_filter()/filter()` | 建立/添加過濾器 |
 | | `with_filter_fn()/filter_fn()` | 建立/添加函數過濾器 |
 | **網路過濾** | `scheme()` | 添加協定過濾器 |
-| | `host()/
+| | `host()/with_host()` | 依主機篩選 |
+| | `port()/with_port()` | 依連接埠篩選 |
+| **HTTP 方法** | `get()/post()/put()` | 建立對應 HTTP 方法的路由 |
+| | `delete()/patch()/head()/options()` | 建立對應 HTTP 方法的路由 |
+| **處理器** | `goal()` | 設定路由處理器 |
+| **匹配檢測** | `detect()` | 檢查路由是否符合請求 |
+
 {/* Auto generated, origin file hash:ba0a1eadc077c274134c7a533d887f99 */}

@@ -323,5 +323,32 @@ As principais diferenças entre frameworks web projetados com roteamento (como S
       .push(article_routes());
   ```
 
-- **Leveza**: O design de roteamento é tipicamente mais leve, reduzindo conceitos e restrições
+Cada rota pode usar apenas os componentes necessários. Em uma API REST ou em um microsserviço, essa organização mostra quais endpoints estão relacionados e quais middlewares eles compartilham.
+
+# Métodos de Router
+
+| Método | Descrição |
+|---|---|
+| `new()` | Cria um roteador |
+| `routers()/routers_mut()` | Acessa os roteadores filhos |
+| `hoops()/hoops_mut()` | Acessa os middlewares |
+| `filters()/filters_mut()` | Acessa os filtros |
+| `unshift()` | Insere uma rota no início |
+| `insert()` | Insere uma rota na posição indicada |
+| `push()` | Adiciona uma rota no final |
+| `append()` | Adiciona várias rotas |
+| `then()` | Personaliza a configuração na cadeia de chamadas |
+| `with_hoop()/hoop()` | Adiciona middleware |
+| `with_hoop_when()/hoop_when()` | Adiciona middleware condicional |
+| `with_path()/path()` | Filtra por caminho |
+| `with_filter()/filter()` | Aplica um filtro |
+| `with_filter_fn()/filter_fn()` | Usa uma função de filtragem |
+| `scheme()` | Filtra por protocolo |
+| `host()/with_host()` | Filtra por host |
+| `port()/with_port()` | Filtra por porta |
+| `get()/post()/put()` | Registra GET, POST ou PUT |
+| `delete()/patch()/head()/options()` | Registra DELETE, PATCH, HEAD ou OPTIONS |
+| `goal()` | Define o manipulador |
+| `detect()` | Verifica se a solicitação corresponde à rota |
+
 {/* Auto generated, origin file hash:cff6ff452b87f5758f518db1f13a198e */}

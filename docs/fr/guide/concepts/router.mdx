@@ -302,15 +302,50 @@ Les principales différences entre les frameworks web conçus avec routage (comm
 - **Organisation du Code** : La conception par routage tend à organiser le code en fonction de la fonctionnalité ou des points de terminaison d'API, plutôt que la stratification Modèle-Vue-Contrôleur du MVC.
   La conception par routage encourage l'organisation du code selon la fonctionnalité des points de terminaison d'API :
   ```rust
-  // user_routes.rs - Routes et logique de traitement liées aux utilisateurs
   pub fn user_routes() -> Router {
       Router::with_path("users")
           .get(list_users)
           .post(create_user)
           .push(Router::with_path("{id}").get(get_user).delete(delete_user))
   }
-  
-  // article_routes.rs - Routes et logique de traitement liées aux articles
+
   pub fn article_routes() -> Router {
-      Router::with_path
+      Router::with_path("articles")
+          .get(list_articles)
+          .post(create_article)
+  }
+
+  let router = Router::new()
+      .push(user_routes())
+      .push(article_routes());
+  ```
+
+Chaque route peut se limiter aux composants dont elle a besoin. Pour une API REST ou un microservice, cette organisation rend visibles les relations entre les points d’accès et les middlewares qu’ils partagent.
+
+# Méthodes de Router
+
+| Méthode | Description |
+|---|---|
+| `new()` | Crée un routeur |
+| `routers()/routers_mut()` | Accède aux routeurs enfants |
+| `hoops()/hoops_mut()` | Accède aux middlewares |
+| `filters()/filters_mut()` | Accède aux filtres |
+| `unshift()` | Insère une route au début |
+| `insert()` | Insère une route à une position donnée |
+| `push()` | Ajoute une route à la fin |
+| `append()` | Ajoute plusieurs routes |
+| `then()` | Personnalise la configuration dans la chaîne d’appels |
+| `with_hoop()/hoop()` | Ajoute un middleware |
+| `with_hoop_when()/hoop_when()` | Ajoute un middleware conditionnel |
+| `with_path()/path()` | Filtre par chemin |
+| `with_filter()/filter()` | Applique un filtre |
+| `with_filter_fn()/filter_fn()` | Emploie une fonction de filtrage |
+| `scheme()` | Filtre par protocole |
+| `host()/with_host()` | Filtre par hôte |
+| `port()/with_port()` | Filtre par port |
+| `get()/post()/put()` | Enregistre GET, POST ou PUT |
+| `delete()/patch()/head()/options()` | Enregistre DELETE, PATCH, HEAD ou OPTIONS |
+| `goal()` | Définit le gestionnaire |
+| `detect()` | Vérifie si la requête correspond à la route |
+
 {/* Auto generated, origin file hash:cff6ff452b87f5758f518db1f13a198e */}

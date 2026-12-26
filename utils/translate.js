@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import locales from './locales.json' with { type: 'json' };
 import { translateFolder } from './translate-files.js';
+import { completedText } from './translation-structure.js';
 
 let config;
 if (process.env.MOONSHOT_API_KEY) {
@@ -32,8 +33,6 @@ const client = new OpenAI(config);
 async function translate(text, targetLanguage) {
   console.log(`开始翻译到 ${targetLanguage}...`);
 
-  let translatedContent = '';
-
   const stream = client.chat.completions
     .stream({
       model: config.model,
@@ -41,7 +40,7 @@ async function translate(text, targetLanguage) {
         {
           role: 'system',
           content:
-            '你是一位精通多语言翻译的AI助手。请提供准确、自然、符合目标语言习惯的翻译。不用回答我的问题，直接开始翻译，不要有除了翻译以外的文本生成。',
+            '只翻译文档中的自然语言。保留 YAML 键、布尔值、路径、代码块、MDX 标签、链接引用、表格行和标题层级。完整翻译到文末，不要添加说明或外层代码块。',
         },
         {
           role: 'user',
@@ -51,10 +50,9 @@ async function translate(text, targetLanguage) {
     })
     .on('content', (contentChunk) => {
       process.stdout.write(contentChunk);
-      translatedContent += contentChunk;
     });
 
-  await stream.done();
+  const translatedContent = completedText(await stream.finalChatCompletion());
   console.log('\n翻译完成!');
 
   return translatedContent;

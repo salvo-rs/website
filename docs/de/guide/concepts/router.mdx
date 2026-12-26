@@ -302,5 +302,50 @@ Die Hauptunterschiede zwischen Routing-entworfenen Web-Frameworks (wie Salvo) un
 - **Code-Organisation**: Routing-Design neigt dazu, Code basierend auf Funktionalität oder API-Endpunkten zu organisieren, anstatt auf der Model-View-Controller-Schichtung von MVC.
   Routing-Design ermutigt, Code gemäß API-Endpunkt-Funktionalität zu organisieren:
   ```rust
-  // user_routes.rs - Benutzerbezogene Routen und Verarbeitungslogik
+  pub fn user_routes() -> Router {
+      Router::with_path("users")
+          .get(list_users)
+          .post(create_user)
+          .push(Router::with_path("{id}").get(get_user).delete(delete_user))
+  }
+
+  pub fn article_routes() -> Router {
+      Router::with_path("articles")
+          .get(list_articles)
+          .post(create_article)
+  }
+
+  let router = Router::new()
+      .push(user_routes())
+      .push(article_routes());
+  ```
+
+Ein Router braucht nur die Komponenten, die die jeweilige Route verwendet. Gerade bei REST-APIs und Microservices zeigen die verschachtelten Routen direkt, welche Endpunkte zusammengehören und welche Middleware sie nutzen.
+
+# Methoden von Router
+
+| Methode | Beschreibung |
+|---|---|
+| `new()` | Erstellt einen Router |
+| `routers()/routers_mut()` | Zugriff auf untergeordnete Router |
+| `hoops()/hoops_mut()` | Zugriff auf Middleware |
+| `filters()/filters_mut()` | Zugriff auf Filter |
+| `unshift()` | Fügt eine Route am Anfang ein |
+| `insert()` | Fügt eine Route an einer bestimmten Position ein |
+| `push()` | Fügt eine Route am Ende hinzu |
+| `append()` | Hängt mehrere Routen an |
+| `then()` | Passt die Konfiguration in der Aufrufkette an |
+| `with_hoop()/hoop()` | Fügt Middleware hinzu |
+| `with_hoop_when()/hoop_when()` | Fügt bedingte Middleware hinzu |
+| `with_path()/path()` | Filtert nach Pfad |
+| `with_filter()/filter()` | Verwendet einen Filter |
+| `with_filter_fn()/filter_fn()` | Verwendet eine Filterfunktion |
+| `scheme()` | Filtert nach Protokoll |
+| `host()/with_host()` | Filtert nach Host |
+| `port()/with_port()` | Filtert nach Port |
+| `get()/post()/put()` | Registriert GET, POST oder PUT |
+| `delete()/patch()/head()/options()` | Registriert DELETE, PATCH, HEAD oder OPTIONS |
+| `goal()` | Legt den Handler fest |
+| `detect()` | Prüft, ob die Anfrage zur Route passt |
+
 {/* Auto generated, origin file hash:cff6ff452b87f5758f518db1f13a198e */}

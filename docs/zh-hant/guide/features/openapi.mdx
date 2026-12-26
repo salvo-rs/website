@@ -74,6 +74,96 @@ struct Pet {
 }
 ```
 
+若列舉的變體都不帶資料，`ToSchema` 會產生值清單。`rename_all` 可以指定命名方式。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+/// Pet kind
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PetKind {
+    /// Dog
+    Dog,
+    /// Cat
+    Cat,
+    /// Bird
+    Bird,
+}
+```
+
+產生的 OpenAPI 結構描述
+
+```json
+{
+  "type": "string",
+  "enum": ["dog", "cat", "bird"]
+}
+```
+
+帶資料的變體預設使用 `oneOf`。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum PaymentMethod {
+    /// Cash payment
+    Cash,
+    /// Card payment
+    Card { card_number: String, cvv: String },
+    /// E-wallet
+    Wallet(String),
+}
+```
+
+支援 Serde 的內部標籤、相鄰標籤和 `untagged` 表示法。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+// Internally tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type")]
+enum Event {
+    Click { x: i32, y: i32 },
+    KeyPress { key: String },
+}
+
+// Adjacently tagged
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", content = "data")]
+enum Message {
+    Text(String),
+    Image { url: String, width: u32 },
+}
+```
+
+結構體的欄位也能使用列舉型別。
+
+```rust
+use salvo_oapi::ToSchema;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum Status {
+    Active,
+    Inactive,
+    Pending,
+}
+
+#[derive(Serialize, Deserialize, ToSchema)]
+struct User {
+    name: String,
+    status: Status,
+}
+```
+
 可使用 `#[salvo(schema(...))]` 定義可選設定：
 
 - `example = ...` 可以是 `json!(...)`。`json!(...)` 會被 `serde_json::json!` 解析為 `serde_json::Value`。
@@ -178,30 +268,24 @@ struct IdAndName(u64, String);
 - `max_items = ...` 可用於定義 `array` 型別欄位允許的最大項目數。值必須是非負整數。
 - `min_items = ...` 可用於定義 `array` 型別欄位允許的最小項目數。值必須是非負整數。
 - `with_schema = ...` 使用函式參考建立出的 _`schema`_ 而非預設的 _`schema`_。該函式必須滿足定義 `fn() -> Into<RefOr<Schema>>`。它不接收任何參數且必須回傳任何可轉換為 `RefOr<Schema>` 的值。
-- `additional_properties = ...` 用於為 `map` 定義自由形式型別，例如 [`HashMap`](https://doc.rust-lang.org/std/collections/hash_map/struct.HashMap.html) 和 [`BTreeMap`](https://doc.rust-lang.org/std/collections/struct.BTreeMap.html)。自由形式型別允許在對映值中使用任意型別。支援的格式有 _`additional_properties`_ 和 _`additional_properties = true`_。
 
-#### 欄位可空性與必需規則
+- 設定 `additional_properties = true` 後，`HashMap` 或 `BTreeMap` 的值可以使用任意型別。
 
-一些應用於 _`ToParameters`_ 欄位屬性的可為空和是否必需的規則同樣可用於 _`ToSchema`_ 欄位屬性。[參見規則](https://docs.rs/salvo-oapi/latest/salvo_oapi/derive.ToSchema.html#field-nullability-and-required-rules)。
+#### 必填欄位與空值
 
-### 部分 `#[serde(...)]` 屬性支援
+能否省略欄位與欄位是否接受 `null` 是兩個獨立的條件。 [ToSchema](https://docs.rs/salvo-oapi/latest/salvo_oapi/derive.ToSchema.html#field-nullability-and-required-rules)
 
-ToParameters 派生目前支援部分 [serde 屬性][serde attributes]。這些支援的屬性將反映到生成的 OpenAPI 文件中。目前支援以下屬性：
+### 支援的 Serde 屬性
 
-- `rename_all = "..."` 在容器層級支援。
-- `rename = "..."` **僅**在欄位層級支援。
-- `default` 根據 [serde 屬性][serde attributes] 在容器層級和欄位層級支援。
-- `skip_serializing_if = "..."` **僅**在欄位層級支援。
-- `with = ...` **僅**在欄位層級支援。
-- `skip_serializing = "..."` **僅**在欄位層級或變體層級支援。
-- `skip_deserializing = "..."` **僅**在欄位層級或變體層級支援。
-- `skip = "..."` **僅**在欄位層級支援。
+`ToParameters` 會讀取下列屬性。其他屬性可能影響序列化，但不會反映在文件中。
 
-其他的 _`serde`_ 屬性將影響序列化，但不會反映在生成的 OpenAPI 文件上。
+- 容器 — `rename_all`, `default`
+- 欄位 — `rename`, `default`, `skip_serializing_if`, `with`, `skip`
+- 欄位或變體 — `skip_serializing`, `skip_deserializing`
 
 ### 範例
 
-_**演示使用 `#[salvo(parameters(...))]` 容器屬性結合 [`ToParameters`][to_parameters] 的用法，用於路徑參數，並內嵌一個查詢欄位：**_
+`PetQuery` 描述查詢參數。`inline` 會直接嵌入 `PetKind` 的結構描述。
 
 ```rust
 use serde::Deserialize;
@@ -237,7 +321,9 @@ async fn get_pet(query: PetQuery) {
 }
 ```
 
-_**使用 `value_type` 將 `String` 型別覆蓋為 `i64` 型別。**_
+`value_type` 可以保留欄位的 Rust 型別，同時改變文件中顯示的型別。
+
+**`value_type = i64`**
 
 ```rust
 # use salvo_oapi::ToParameters;
@@ -250,11 +336,219 @@ struct Filter {
 }
 ```
 
-_**使用 `value_type` 將 `String` 型別覆蓋為 `Object` 型別。在 OpenAPI 規範中，`Object` 型別會顯示為 `type:object`。**_
+**`value_type = Object`**
 
 ```rust
 # use salvo_oapi::ToParameters;
 
 #[derive(ToParameters, serde::Deserialize)]
-#[salvo(parameters(default_parameter_in = Query
-{/* Auto generated, origin file hash:0cd338da7f2e4cf2b5d77a3752808958 */}
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Object))]
+    id: String,
+}
+```
+
+**`value_type = Option<String>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Option<String>))]
+    id: String
+}
+```
+
+**`value_type = Vec<i32>`**
+
+```rust
+# use salvo_oapi::ToParameters;
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Vec<i32>))]
+    id: Vec<String>
+}
+```
+
+**`value_type = Id`**
+
+```rust
+# use salvo_oapi::{ToParameters, ToSchema};
+
+#[derive(ToSchema)]
+struct Id {
+    value: i64,
+}
+
+#[derive(ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Filter {
+    #[salvo(parameter(value_type = Id))]
+    id: String
+}
+```
+
+數值、字串和清單的限制
+
+```rust
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+struct Item {
+    #[salvo(parameter(maximum = 10, minimum = 5, multiple_of = 2.5))]
+    id: i32,
+    #[salvo(parameter(max_length = 10, min_length = 5, pattern = "[a-z]*"))]
+    value: String,
+    #[salvo(parameter(max_items = 5, min_items = 1))]
+    items: Vec<String>,
+}
+```
+
+自訂電子郵件地址的結構描述
+
+```rust
+# use salvo_oapi::schema::Object;
+fn custom_type() -> Object {
+    Object::new()
+        .schema_type(salvo_oapi::SchemaType::String)
+        .format(salvo_oapi::SchemaFormat::Custom(
+            "email".to_string(),
+        ))
+        .description("this is the description")
+}
+
+#[derive(salvo_oapi::ToParameters, serde::Deserialize)]
+#[salvo(parameters(default_parameter_in = Query))]
+struct Query {
+    #[salvo(parameter(schema_with = custom_type))]
+    email: String,
+}
+```
+
+`rename_all` 優先採用 Serde 的設定。`symbol` 指定結構描述的名稱，`default` 套用型別的預設值。
+
+## 自動產生文件的最佳實務
+
+### 使用提取器宣告參數
+
+Salvo 可從 `PathParam` 和 `QueryParam` 得知參數名稱、型別及是否必填。從 `Request` 手動讀取時無法自動取得這些資訊。
+
+```rust
+// ❌ BAD: Manual extraction - NO OpenAPI documentation generated
+#[endpoint]
+async fn get_user(req: &mut Request) -> Json<User> {
+    let id = req.param::<i64>("id").unwrap();  // Not documented!
+    let page = req.query::<i32>("page");        // Not documented!
+    // ...
+}
+
+// ✅ GOOD: Parameter extractors - OpenAPI documentation auto-generated
+#[endpoint]
+async fn get_user(
+    id: PathParam<i64>,           // Documented as path parameter
+    page: QueryParam<i32, false>, // Documented as optional query parameter
+) -> Json<User> {
+    // ...
+}
+```
+
+### 用 Result 記錄成功與錯誤回應
+
+使用 `Result<T, E>` 時，兩種型別都必須實作 `Writer` 和 `EndpointOutRegister`。
+
+```rust
+// ❌ LIMITED: Only success response documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Json<User> {
+    Json(User { /* ... */ })
+}
+
+// ✅ BETTER: Both success and error responses documented
+#[endpoint]
+async fn get_user(id: PathParam<i64>) -> Result<Json<User>, StatusError> {
+    let id = id.into_inner();
+    if id <= 0 {
+        return Err(StatusError::bad_request().brief("Invalid ID"));
+    }
+    Ok(Json(User { id, name: "John".into(), email: "john@example.com".into() }))
+}
+```
+
+### 文件產生方式摘要
+
+| 模式 | 參數 | 回應 |
+|---|---|---|
+| `req.param()` / `req.query()` | 否 | - |
+| `PathParam<T>` / `QueryParam<T>` | 是 | - |
+| `-> Json<T>` | - | 僅成功 |
+| `-> Result<Json<T>, StatusError>` | - | 成功與錯誤 |
+| `-> Result<Json<T>, CustomError>` | - | 自訂錯誤 |
+
+## Swagger UI 鑑權
+
+以 `OpenApi::add_security_scheme(...)` 註冊安全方案。使用 `#[endpoint(security(...))]` 或 `.oapi_security(...)` 宣告安全需求。如需設定 OAuth 用戶端，可呼叫 `SwaggerUi::oauth(...)`。
+
+<Tabs>
+<Tab label="main.rs">
+```rust file="<root>/codes/oapi-oauth2-password/src/main.rs"
+```
+</Tab>
+<Tab label="Cargo.toml">
+```toml file="<root>/codes/oapi-oauth2-password/Cargo.toml"
+```
+</Tab>
+</Tabs>
+
+`JwtAuth` 負責保護 `/api/profile`。若要在 **Authorize** 對話框顯示認證方式，還需要在 OpenAPI 中明確宣告。
+
+### 錯誤處理
+
+`Writer` 或 `Scribe` 產生回應，`EndpointOutRegister` 則在文件中描述可能的錯誤。
+
+```rust
+use salvo::http::{StatusCode, StatusError};
+use salvo::oapi::{self, EndpointOutRegister, ToSchema};
+
+impl EndpointOutRegister for Error {
+    fn register(components: &mut oapi::Components, operation: &mut oapi::Operation) {
+        operation.responses.insert(
+            StatusCode::INTERNAL_SERVER_ERROR.as_str(),
+            oapi::Response::new("Internal server error").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::NOT_FOUND.as_str(),
+            oapi::Response::new("Not found").add_content("application/json", StatusError::to_schema(components)),
+        );
+        operation.responses.insert(
+            StatusCode::BAD_REQUEST.as_str(),
+            oapi::Response::new("Bad request").add_content("application/json", StatusError::to_schema(components)),
+        );
+    }
+}
+```
+
+使用 `status_codes` 限定個別端點要記錄的回應。
+
+```rust
+#[endpoint(status_codes(201, 409))]
+pub async fn create_todo(new_todo: JsonBody<Todo>) -> Result<StatusCode, Error> {
+    Ok(StatusCode::CREATED)
+}
+```
+
+[to_schema]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToSchema.html
+[known_format]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.KnownFormat.html
+{/* [xml]: openapi/xml/struct.Xml.html */}
+[to_parameters]: https://docs.rs/salvo-oapi/latest/salvo_oapi/trait.ToParameters.html
+[path_parameters]: #toparameters
+[struct]: https://doc.rust-lang.org/std/keyword.struct.html
+[style]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterStyle.html
+[in_enum]: https://docs.rs/salvo-oapi/latest/salvo_oapi/enum.ParameterIn.html
+[primitive]: https://doc.rust-lang.org/std/primitive/index.html
+[serde attributes]: https://serde.rs/attributes.html
+[std_string]: https://doc.rust-lang.org/std/string/struct.String.html
+
+{/* Auto generated, origin file hash:1802893479c4f128e6afa7ef0dc1102f */}
