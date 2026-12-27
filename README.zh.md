@@ -20,6 +20,8 @@ pnpm build      # 输出到 doc_build/，有死链时构建失败
 pnpm check:docs   # 两种语言的结构和代码一致，版本号和 feature 正确
 pnpm check:rust   # 用文档对应的 Salvo 版本编译所有 Rust 代码块（需要 Rust）
 pnpm test         # 脚本自身的测试
+pnpm exec playwright install --only-shell chromium
+pnpm test:site    # 在 pnpm build 后检查生成的站点
 ```
 
 加上页面名可以只检查一个页面：`pnpm check:rust concepts/router`。

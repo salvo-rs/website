@@ -20,6 +20,8 @@ pnpm build      # writes doc_build/, fails on dead links
 pnpm check:docs   # both languages have the same structure and code; versions and features are right
 pnpm check:rust   # compiles every Rust block against the documented Salvo release (needs Rust)
 pnpm test         # tests of the scripts
+pnpm exec playwright install --only-shell chromium
+pnpm test:site    # checks the built site after pnpm build
 ```
 
 Add a page name to check only that page: `pnpm check:rust concepts/router`.

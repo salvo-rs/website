@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { shareImage, shareUrl } from './utils/share';
 import { defineConfig } from '@rspress/core';
 import { renderLlmsTxt } from './scripts/lib/llms.mjs';
 import salvo from './salvo.json' with { type: 'json' };
@@ -5,7 +8,27 @@ import salvo from './salvo.json' with { type: 'json' };
 const siteOrigin = 'https://salvo.rs';
 
 export default defineConfig({
+  plugins: [
+    {
+      name: 'localized-publication',
+      async afterBuild(config, isProd) {
+        if (!isProd) return;
+        for (const { lang } of config.locales ?? []) {
+          const prefix = lang === config.lang ? '' : lang;
+          const root = join(config.outDir ?? 'doc_build', prefix);
+          const dir = join(root, 'donate');
+          const url = shareUrl(prefix ? `/${prefix}/donate` : '/donate');
+          await mkdir(dir, { recursive: true });
+          await writeFile(
+            join(dir, 'index.html'),
+            `<!doctype html><meta charset="utf-8"><meta property="og:url" content="${url}"><meta property="og:image" content="${shareImage}"><meta http-equiv="refresh" content="0;url=../donate.html"><a href="../donate.html">Salvo</a>`,
+          );
+        }
+      },
+    },
+  ],
   root: 'docs',
+  route: { cleanUrls: false },
   siteOrigin,
   lang: 'en',
   title: 'Salvo',
@@ -25,13 +48,15 @@ export default defineConfig({
     },
   ],
   // Rspress ships Chinese UI texts under `zh`; this site uses `zh-hans` in URLs.
-  i18nSource: (texts) =>
-    Object.fromEntries(
+  i18nSource: (texts) => ({
+    markdownActions: { en: 'Markdown actions', 'zh-hans': 'Markdown 操作' },
+    ...Object.fromEntries(
       Object.entries(texts).map(([key, text]) => [
         key,
         { ...text, 'zh-hans': text.zh },
       ]),
     ),
+  }),
   icon: '/images/icons/icon.png',
   logo: '/images/icons/icon.png',
   logoText: 'Salvo',
@@ -39,13 +64,6 @@ export default defineConfig({
   head: [
     ['meta', { property: 'og:site_name', content: 'Salvo' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    [
-      'meta',
-      {
-        property: 'og:image',
-        content: `${siteOrigin}/images/logo-text-h.png`,
-      },
-    ],
     ['meta', { name: 'twitter:card', content: 'summary' }],
   ],
   llms: { llmsTxt: renderLlmsTxt },

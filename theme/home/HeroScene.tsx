@@ -1,4 +1,8 @@
-import { useDark, useLang } from '@rspress/core/runtime';
+import {
+  normalizeHrefInRuntime,
+  useDark,
+  useLang,
+} from '@rspress/core/runtime';
 import { Link } from '@rspress/core/theme-original';
 import { useEffect, useRef, useState } from 'react';
 import type { HoopNode, HeroScene as Scene } from './scene';
@@ -173,7 +177,7 @@ export function HeroScene() {
       />
       {HOOPS.map(({ name, link, runs }) => (
         <span className="hero-label hero-label--hoop" data-hoop key={name}>
-          <Link href={localPath(link)}>{name}</Link>
+          <Link href={normalizeHrefInRuntime(localPath(link))}>{name}</Link>
           <span className="hero-label__runs">
             {runs.map((when) => (
               <span data-runs={when} key={when}>
@@ -194,7 +198,7 @@ export function HeroScene() {
           onFocus={() => scene.current?.focus(index)}
           onBlur={() => scene.current?.focus(null)}
         >
-          <Link href={localPath(link)}>
+          <Link href={normalizeHrefInRuntime(localPath(link))}>
             <span className="hero-label__method">{method}</span> {path}
           </Link>
           <span aria-hidden="true" data-status="" />

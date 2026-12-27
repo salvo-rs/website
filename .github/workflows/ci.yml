@@ -35,6 +35,8 @@ jobs:
       - run: pnpm check:format
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:site
 
   snippets:
     name: Rust snippets

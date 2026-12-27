@@ -1,4 +1,4 @@
-import { useFrontmatter } from '@rspress/core/runtime';
+import { normalizeHrefInRuntime, useFrontmatter } from '@rspress/core/runtime';
 import {
   Button,
   DocContent,
@@ -71,7 +71,12 @@ function Hero() {
         <p>{hero?.tagline}</p>
         <div className="home-hero__actions">
           {hero?.actions?.map(({ link, text, theme }) => (
-            <Button key={link} type="a" href={localPath(link)} theme={theme}>
+            <Button
+              key={link}
+              type="a"
+              href={normalizeHrefInRuntime(localPath(link))}
+              theme={theme}
+            >
               {text}
             </Button>
           ))}

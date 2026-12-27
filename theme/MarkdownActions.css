@@ -1,0 +1,42 @@
+.markdown-actions {
+  position: relative;
+}
+
+.markdown-actions [role='group'] {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  padding: 6px;
+  border: 1px solid var(--rp-c-divider-light);
+  border-radius: 10px;
+  background: var(--rp-c-bg);
+  box-shadow: 0 4px 20px -4px rgba(0, 0, 0, 0.15);
+}
+
+.markdown-actions [role='group'] > * {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--rp-c-text-2);
+  font-size: 14px;
+}
+
+.markdown-actions [role='group'] > :hover {
+  background: var(--rp-c-bg-mute);
+}
+
+.markdown-actions :focus-visible {
+  outline: 2px solid var(--rp-c-brand);
+}
+
+@media (max-width: 540px) {
+  .markdown-actions [role='group'] {
+    left: auto;
+    right: 0;
+    max-width: 55vw;
+  }
+}
