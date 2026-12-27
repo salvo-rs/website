@@ -15,7 +15,7 @@ concurrency:
 jobs:
   site:
     name: Site
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.59 does not support Ubuntu 26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
