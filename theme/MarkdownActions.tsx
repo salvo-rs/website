@@ -55,6 +55,9 @@ export function LlmsViewOptions() {
             >
               {t('copyMarkdownLinkText')}
             </button>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              {t('viewMarkdownText')}
+            </a>
             <a
               href={`https://chatgpt.com/?${new URLSearchParams({ hints: 'search', q })}`}
               target="_blank"

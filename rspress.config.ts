@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import locales from './utils/locales.json';
-import { defineConfig } from '@rspress/core';
 import { shareImage, shareUrl } from './utils/share';
+import { defineConfig } from '@rspress/core';
+import { renderLlmsTxt } from './scripts/lib/llms.mjs';
+import salvo from './salvo.json' with { type: 'json' };
 
-const docRepoBaseUrl = 'https://github.com/salvo-rs/website/tree/main/docs';
+const siteOrigin = 'https://salvo.rs';
 
 export default defineConfig({
   plugins: [
@@ -12,20 +13,9 @@ export default defineConfig({
       name: 'localized-publication',
       async afterBuild(config, isProd) {
         if (!isProd) return;
-        for (const { lang, title } of locales) {
+        for (const { lang } of config.locales ?? []) {
           const prefix = lang === config.lang ? '' : lang;
           const root = join(config.outDir ?? 'doc_build', prefix);
-          // Rspress 2.0.2 uses the global title for every llms.txt. Setting
-          // that title would also override localized HTML page titles.
-          const index = join(root, 'llms.txt');
-          const text = await readFile(index, 'utf8');
-          if (!text.startsWith('# '))
-            throw new Error(`Missing heading in ${index}`);
-          await writeFile(
-            index,
-            text.replace(/^# .*/u, () => '# ' + title),
-          );
-
           const dir = join(root, 'donate');
           const url = shareUrl(prefix ? `/${prefix}/donate` : '/donate');
           await mkdir(dir, { recursive: true });
@@ -38,31 +28,55 @@ export default defineConfig({
     },
   ],
   root: 'docs',
+  route: { cleanUrls: false },
+  siteOrigin,
   lang: 'en',
-  // Site level i18n config. Theme text (pagination, outline, search, ...) is
-  // configured in i18n.json, keyed by the same `lang` values.
-  locales: locales.map(({ lang, label, title }) => ({
-    lang,
-    label,
-    title,
-    description: title,
-  })),
+  title: 'Salvo',
+  description: `Salvo is a Rust web framework built on Hyper and Tokio. Documentation for ${salvo.version}.`,
+  locales: [
+    {
+      lang: 'en',
+      label: 'English',
+      title: 'Salvo',
+      description: `Salvo is a Rust web framework built on Hyper and Tokio. Documentation for ${salvo.version}.`,
+    },
+    {
+      lang: 'zh-hans',
+      label: '简体中文',
+      title: 'Salvo',
+      description: `Salvo 是基于 Hyper 和 Tokio 的 Rust Web 框架。本文档对应 ${salvo.version}。`,
+    },
+  ],
+  // Rspress ships Chinese UI texts under `zh`; this site uses `zh-hans` in URLs.
+  i18nSource: (texts) => ({
+    markdownActions: { en: 'Markdown actions', 'zh-hans': 'Markdown 操作' },
+    ...Object.fromEntries(
+      Object.entries(texts).map(([key, text]) => [
+        key,
+        { ...text, 'zh-hans': text.zh },
+      ]),
+    ),
+  }),
   icon: '/images/icons/icon.png',
-  logo: {
-    light: '/images/icons/icon.png',
-    dark: '/images/icons/icon.png',
+  logo: '/images/icons/icon.png',
+  logoText: 'Salvo',
+  globalStyles: `${import.meta.dirname}/theme/index.css`,
+  head: [
+    ['meta', { property: 'og:site_name', content: 'Salvo' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
+  ],
+  llms: { llmsTxt: renderLlmsTxt },
+  markdown: {
+    link: { checkDeadLinks: true, checkAnchors: true },
   },
   themeConfig: {
-    hideNavbar: 'auto',
-    enableContentAnimation: true,
+    lastUpdated: true,
     enableScrollToTop: true,
     editLink: {
-      docRepoBaseUrl,
+      docRepoBaseUrl: 'https://github.com/salvo-rs/website/tree/main/docs',
     },
-    lastUpdated: true,
-    footer: {
-      message: 'MIT Licensed | Copyright © 2019-present Salvo Team',
-    },
+    llmsUI: { placement: 'title' },
     socialLinks: [
       {
         icon: 'github',
@@ -70,28 +84,14 @@ export default defineConfig({
         content: 'https://github.com/salvo-rs/salvo',
       },
       {
-        icon: 'qq',
-        mode: 'link',
-        content: 'https://qm.qq.com/q/IfBy8ezZEk',
-      },
-      {
         icon: 'discord',
         mode: 'link',
         content: 'https://discord.gg/G8KfmS6ByH',
       },
+      { icon: 'qq', mode: 'link', content: 'https://qm.qq.com/q/IfBy8ezZEk' },
     ],
-  },
-  markdown: {
-    mermaid: true,
-  },
-  llms: true,
-  // NOTE: `themePlugins` is a Rspress v1 option and is ignored by v2. To keep
-  // Google Analytics working, move it to
-  // `builderConfig.plugins: [pluginGoogleAnalytics({ id: 'G-X828N63WC8' })]`
-  // from 'rsbuild-plugin-google-analytics'.
-  themePlugins: {
-    ga: {
-      id: 'G-X828N63WC8',
+    footer: {
+      message: 'Apache-2.0 licensed. © 2019-present Salvo contributors.',
     },
   },
 });

@@ -3,8 +3,19 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright';
-import labels from '../i18n.json' with { type: 'json' };
-import locales from '../utils/locales.json' with { type: 'json' };
+import salvo from '../salvo.json' with { type: 'json' };
+
+const locales = [
+  { lang: 'en', title: 'Salvo' },
+  { lang: 'zh-hans', title: 'Salvo' },
+];
+const labels = {
+  markdownActions: { en: 'Markdown actions', 'zh-hans': 'Markdown 操作' },
+  copyMarkdownLinkText: {
+    en: 'Copy Markdown link',
+    'zh-hans': '复制 Markdown 链接',
+  },
+};
 
 // Serve only the generated files. No network requests or SPA fallback.
 const origin = 'https://docs.invalid';
@@ -27,8 +38,11 @@ after(async () => {
   await browser?.close();
 });
 
-async function openPage(t, width) {
-  const page = await browser.newPage({ viewport: { width, height: 880 } });
+async function openPage(t, width, locale = 'en-US') {
+  const page = await browser.newPage({
+    locale,
+    viewport: { width, height: 880 },
+  });
   t.after(() => page.close());
   page.setDefaultTimeout(10000);
   await page.route('**/*', (route) => {
@@ -118,9 +132,10 @@ test('donation page supports navigation, refresh, direct links and old bookmarks
   await page.goto(origin + '/guide/quick-start.html', {
     waitUntil: 'networkidle',
   });
+  await page.getByText(salvo.version, { exact: true }).first().hover();
   await page.getByRole('link', { name: 'Donate', exact: true }).first().click();
   await page.waitForURL(origin + '/donate.html');
-  await page.getByRole('heading', { name: 'Sponsorship Project' }).waitFor();
+  await page.getByRole('heading', { name: 'Donate' }).waitFor();
   await page
     .locator(
       'head meta[property="og:url"][content="https://salvo.rs/donate.html"]',
@@ -128,9 +143,12 @@ test('donation page supports navigation, refresh, direct links and old bookmarks
     .waitFor({ state: 'attached' });
   assert.equal(await page.locator('head meta[property="og:url"]').count(), 1);
   assert.equal((await page.reload()).status(), 200);
-  assert.equal((await page.goto(origin + '/ja/donate.html')).status(), 200);
-  await page.goto(origin + '/ja/donate/index.html');
-  await page.waitForURL(origin + '/ja/donate.html');
+  assert.equal(
+    (await page.goto(origin + '/zh-hans/donate.html')).status(),
+    200,
+  );
+  await page.goto(origin + '/zh-hans/donate/index.html');
+  await page.waitForURL(origin + '/zh-hans/donate.html');
 });
 
 for (const [lang, width] of [
@@ -138,7 +156,7 @@ for (const [lang, width] of [
   ['zh-hans', 375],
 ]) {
   test(lang + ' Markdown actions support keyboard navigation', async (t) => {
-    const page = await openPage(t, width);
+    const page = await openPage(t, width, lang === 'en' ? 'en-US' : 'zh-CN');
     const prefix = lang === 'en' ? '' : '/' + lang;
     await page.goto(origin + prefix + '/guide/quick-start.html', {
       waitUntil: 'networkidle',
@@ -158,6 +176,13 @@ for (const [lang, width] of [
       name: labels.copyMarkdownLinkText[lang],
     });
     assert.ok(await copy.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press('Tab');
+    const markdown = group.locator('a[href$=".md"]');
+    assert.ok(await markdown.evaluate((el) => el === document.activeElement));
+    assert.equal(
+      await markdown.getAttribute('href'),
+      origin + prefix + '/guide/quick-start.md',
+    );
     await page.keyboard.press('Tab');
     const link = group.getByRole('link', { name: /ChatGPT/ });
     assert.ok(await link.evaluate((el) => el === document.activeElement));

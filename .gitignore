@@ -1,18 +1,13 @@
-# Local
 .DS_Store
 *.local
-*.log*
+*.log
 
-# Dist
-node_modules
-dist/
+node_modules/
 doc_build/
+target/
 
-# IDE
 .vscode/*
 !.vscode/extensions.json
-.idea
-
-codes/target
-.claude
-nul
+.idea/
+.claude/
+.netlify/

@@ -1,0 +1,44 @@
+# Template for the crate that `pnpm check:rust` generates from the Rust code blocks in docs/.
+[package]
+name = "doc-snippets"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Everything except the alternative crypto provider (`ring`, `jwt-auth-ring`).
+salvo = { version = "=2.0.0-rc.3", features = ["preset", "eyre", "tls12"] }
+
+anyhow = "1"
+askama = "0.16"
+async-stream = "0.3"
+base64 = "0.23"
+bytes = "1"
+eyre = "0.6"
+futures-util = "0.3"
+jiff = { version = "1", features = ["serde"] }
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
+opentelemetry = "0.33"
+opentelemetry-otlp = { version = "0.33", features = ["grpc-tonic"] }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio"] }
+parking_lot = "0.13"
+reqwest = { version = "0.13", features = ["json"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "macros", "uuid"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["net", "sync"] }
+tower = { version = "0.5", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+uuid = { version = "1", features = ["serde", "v4", "v7"] }
+
+[profile.dev]
+debug = false
+incremental = false

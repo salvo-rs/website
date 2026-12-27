@@ -1,368 +1,226 @@
-# Request
+---
+title: 请求
+description: 从 Request 读取路径参数、查询、Header、Cookie、表单、文件和 JSON，处理解析错误并设置大小限制。
+---
 
-在 Salvo 中可以通过 [`Request`](https://docs.rs/salvo_core/latest/salvo_core/http/request/struct.Request.html) 获取用户请求的数据:
+# 请求
 
-## 快速理解
-Request 是一个表示 HTTP 请求的结构体，提供了全面的请求处理功能：
+`Request` 包含客户端发来的全部内容。在 Handler 中写上参数 `req: &mut Request`，就可以按名称读取其中的值。如果要把多个值收集到一个结构体，请用[提取器](/guide/concepts/extractors)。
 
-* 可操作基本属性（URI、方法、版本）
-* 处理请求头和 Cookie
-* 解析各类参数（路径、查询、表单）
-* 支持请求体处理和文件上传
-* 提供多种数据解析方法（JSON、表单等）
-* 通过 extract 方法实现统一的类型安全数据提取
+## 依赖
 
-```rust
-#[handler]
-async fn hello(req: &mut Request) -> String {
-    req.params().get("id").cloned().unwrap_or_default()
-}
+本页的内容都在默认 Feature 中：
+
+```toml
+[dependencies]
+salvo = "2.0.0-rc.3"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-## 获取查询参数
-
-可以通过 `get_query` 获取查询参数:
+## 示例
 
 ```rust
-req.query::<String>("id");
-```
+use salvo::http::ParseError;
+use salvo::prelude::*;
+use serde::{Deserialize, Serialize};
 
-## 获取 Form 数据
-
-可以通过 `get_form` 获取查询参数, 此函数为异步函数:
-
-```rust
-req.form::<String>("id").await;
-```
-
-
-## 获取 JSON 反序列化数据
-
-```rust
-req.parse_json::<User>().await;
-```
-
-## 提取 Request 数据
-
-
-`Request` 提供多个方法将这些数据解析为强类型结构.
-
-* `parse_params`: 将请求的 router params 解析为特定的数据类型;
-* `parse_queries`: 将请求的 URL queries 解析为特定的数据类型;
-* `parse_headers`: 将请求的 HTTP headers 解析为特定的数据类型;
-* `parse_json`: 将请求的 HTTP body 部分的数据当作 JSON 格式解析到特定的类型;
-* `parse_form`: 将请求的 HTTP body 部分的数据当作 Form 表单解析到特定的类型;
-* `parse_body`: 根据请求的 `content-type` 的类型, 将 HTTP body 部分的数据解析为特定类型. 
-* `extract`: 可以合并不同的数据源解析出特定的类型.
-
-## 解析原理
-
-此处通过自定义的 `serde::Deserializer` 将类似 `HashMap<String, String>` 和 `HashMap<String, Vec<String>>` 的数据提取为特定的数据类型.
-
-比如: `URL queries` 实际上被提取为一个 [MultiMap](https://docs.rs/multimap/latest/multimap/struct.MultiMap.html) 类型, `MultiMap` 可以认为就是一个类似 `HashMap<String, Vec<String>>` 的数据结构. 如果请求的 URL 是 `http://localhost/users?id=123&id=234`, 我们提供的目标类型是:
-
-```rust
 #[derive(Deserialize)]
-struct User {
-  id: i64
-}
-```
-
-则第一个 `id=123` 会被解析, `id=234` 则被丢弃:
-
-```rust
-let user: User = req.parse_queries().unwrap();
-assert_eq!(user.id, 123);
-```
-
-如果我们提供的类型是:
-
-```rust
-#[derive(Deserialize)]
-struct Users {
-  ids: Vec<i64>
-}
-```
-
-则 `id=123&id=234` 都会被解析:
-
-```rust
-let users: Users = req.parse_queries().unwrap();
-assert_eq!(user.ids, vec![123, 234]);
-```
-
-### 内置提取器
-框架内置了请求参数提取器. 这些提取器可以大大简化处理HTTP请求的代码.
-
-
-:::tip
-要使用您需要添加的提取器 `"oapi" feature` in your `Cargo.toml`
-```rust
-salvo = { version = "1.0.0", features = ["oapi"] }
-```
-:::
-
-
-
-然后你就可以导入提取器了
-```rust
-use salvo::{oapi::extract::JsonBody, prelude::*};
-```
-
-#### JsonBody
-用于从请求体中提取 JSON 数据并反序列化为指定类型.
-
-```rust
-#[handler]
-async fn create_user(json: JsonBody<User>) -> String {
-    let user = json.into_inner();
-    format!("已创建ID为 {} 的用户", user.id)
-}
-```
-#### FormBody
-从请求体中提取表单数据并反序列化为指定类型. 
-
-```rust
-#[handler]
-async fn update_user(form: FormBody<User>) -> String {
-    let user = form.into_inner();
-    format!("已更新ID为 {} 的用户", user.id)
-}
-```
-#### CookieParam
-从请求的 Cookie 中提取特定的值. 
-
-```rust
-//第二个参数 为 true 时如果值不存在，into_inner() 会 panic, 为 false,
-//into_inner() 方法返回 Option<T>. 
-#[handler]
-fn get_user_from_cookie(user_id: CookieParam<i64,true>) -> String {
-    format!("从Cookie中获取的用户ID: {}", user_id.into_inner())
-}
-```
-#### HeaderParam
-
-从请求头中提取特定的值. 
-
-```rust
-#[handler]
-fn get_user_from_header(user_id: HeaderParam<i64,true>) -> String {
-    format!("从请求头中获取的用户ID: {}", user_id.into_inner())
-}
-```
-#### PathParam
-从 URL 路径中提取参数. 
-
-```rust
-#[handler]
-fn get_user(id: PathParam<i64>) -> String {
-    format!("从路径中获取的用户ID: {}", id.into_inner())
-}
-```
-#### QueryParam
-从 URL 查询字符串中提取参数. 
-
-```rust
-#[handler]
-fn search_user(id: QueryParam<i64,true>) -> String {
-    format!("正在搜索ID为 {} 的用户", id.into_inner())
-}
-```
-### 从 Depot 提取数据
-
-你可以从 `Depot` 中提取由中间件注入的数据。这对于访问已认证的用户信息或其他请求范围内的数据非常有用。
-
-```rust
-/// 将用户数据注入到 depot 的中间件
-#[handler]
-async fn inject_user(depot: &mut Depot) {
-    depot.insert("user_id", 123i64);
-    depot.insert("username", "alice".to_string());
-    depot.insert("is_admin", true);
+struct NewArticle {
+    title: String,
 }
 
-/// 从 depot 提取用户上下文
-#[derive(Serialize, Deserialize, Extractible, Debug)]
-#[salvo(extract(default_source(from = "depot")))]
-struct UserContext {
-    user_id: i64,
-    username: String,
-    is_admin: bool,
+#[derive(Serialize)]
+struct Article {
+    id: u64,
+    author: u64,
+    title: String,
+    draft: bool,
 }
 
 #[handler]
-async fn protected_handler(user: UserContext) -> String {
-    format!("你好 {}, 你的 ID 是 {}", user.username, user.user_id)
+async fn create_article(req: &mut Request) -> Result<Json<Article>, ParseError> {
+    let author = req.try_param::<u64>("user_id")?;
+    let draft = req.query::<bool>("draft").unwrap_or(false);
+    let input = req.parse_json::<NewArticle>().await?;
+    Ok(Json(Article {
+        id: 1,
+        author,
+        title: input.title,
+        draft,
+    }))
 }
 
-// 带中间件的路由设置
-let router = Router::new()
-    .hoop(inject_user)
-    .push(Router::with_path("protected").get(protected_handler));
-```
-
-Depot 提取支持以下类型：
-- `String` 和 `&'static str`
-- 有符号整数：`i8`、`i16`、`i32`、`i64`、`i128`、`isize`
-- 无符号整数：`u8`、`u16`、`u32`、`u64`、`u128`、`usize`
-- 浮点数：`f32`、`f64`
-- `bool`
-
-你也可以将 depot 与其他数据源混合使用：
-
-```rust
-#[derive(Serialize, Deserialize, Extractible, Debug)]
-struct RequestData {
-    #[salvo(extract(source(from = "depot")))]
-    user_id: i64,
-    #[salvo(extract(source(from = "query")))]
-    page: i64,
-    #[salvo(extract(source(from = "body")))]
-    content: String,
+#[tokio::main]
+async fn main() {
+    let router = Router::with_path("users/{user_id}/articles").post(create_article);
+    let acceptor = TcpListener::new("127.0.0.1:8698").bind().await;
+    Server::new(acceptor).serve(router).await;
 }
 ```
 
-### 高阶用法
-可以合并多个数据源, 解析出特定类型, 可以先定义一个自定义的类型, 比如:
-
-```rust
-#[derive(Serialize, Deserialize, Extractible, Debug)]
-/// 默认从 body 中获取数据字段值
-#[salvo(extract(default_source(from = "body")))]
-struct GoodMan<'a> {
-    /// 其中, id 号从请求路径参数中获取, 并且自动解析数据为 i64 类型.
-    #[salvo(extract(source(from = "param")))]
-    id: i64,
-    /// 可以使用引用类型, 避免内存复制.
-    username: &'a str,
-    first_name: String,
-    last_name: String,
-}
+```bash
+curl --json '{"title":"Hello"}' 'http://127.0.0.1:8698/users/7/articles?draft=true'
+# {"id":1,"author":7,"title":"Hello","draft":true}
+curl -s --json '{"titel":"Hello"}' -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8698/users/7/articles
+# 400
 ```
 
-然后在 `Handler` 中可以这样获取数据:
+## 读取单个值
+
+`T` 可以是任何实现了 `serde::Deserialize` 的类型，例如 `u64`、`bool`、`String`、`&str`、`Vec<T>` 或枚举。
+
+| 方法 | 读取来源 | 返回值 |
+| --- | --- | --- |
+| `req.param::<T>("id")` | 匹配到的路由中的路径参数 | `Option<T>` |
+| `req.query::<T>("page")` | 查询字符串 | `Option<T>` |
+| `req.header::<T>("user-agent")` | Header，名称不区分大小写 | `Option<T>` |
+| `req.cookie("theme")` | Cookie | `Option<&Cookie<'static>>`，用 `.value()` 取值 |
+| `req.form::<T>("title").await` | URL 编码或 multipart 表单的字段 | `Option<T>` |
+| `req.form_or_query::<T>("q").await` | 先查表单，再查查询字符串 | `Option<T>` |
+| `req.query_or_form::<T>("q").await` | 先查查询字符串，再查表单 | `Option<T>` |
+| `req.file("avatar").await` | 上传的文件，见[上传文件](/guide/topics/upload-file) | `Option<&FilePart>` |
 
 ```rust
-#[handler]
-async fn edit(req: &mut Request, depot: &mut Depot) {
-    let good_man: GoodMan<'_> = req.extract(depot).await.unwrap();
-}
+let id = req.param::<u64>("id").ok_or_else(StatusError::not_found)?;
+let page = req.query::<u32>("page").unwrap_or(1);
+let agent = req.header::<String>("user-agent");
+let theme = req.cookie("theme").map(|cookie| cookie.value().to_owned());
+let title = req.form::<String>("title").await;
 ```
 
-甚至于可以直接把类型作为参数传入函数, 像这样:
+同一个名称出现多次时（例如 `?tag=a&tag=b`），标量类型取第一个值，`Vec<T>` 取全部。
 
+## 区分缺失和无效
+
+上面的方法在值缺失和无法转换时都返回 `None`。它们各有一个 `try_` 版本（`try_param`、`try_query`、`try_header`、`try_form`、`try_file` 等），返回 `Result<T, ParseError>`：
 
 ```rust
-#[handler]
-async fn edit<'a>(good_man: GoodMan<'a>) {
-    res.render(Json(good_man));
-}
+use salvo::http::ParseError;
+
+let page = match req.try_query::<u32>("page") {
+    Ok(page) => page,
+    Err(ParseError::NotExist) => 1,
+    Err(_) => return Err(StatusError::bad_request().brief("page must be a number").into()),
+};
 ```
 
-数据类型的定义有相当大的灵活性, 甚至可以根据需要解析为嵌套的结构:
+| `ParseError` | 原因 | 从 Handler 返回时的状态码 |
+| --- | --- | --- |
+| `NotExist` | 没有这个路径参数、查询参数或表单字段 | 400 |
+| `Deserialize` | 值无法转换为 `T`；`try_header` 找不到 Header 时也是它 | 400 |
+| `InvalidContentType` | 调用 `parse_json`、`parse_form` 或 `parse_body` 时 `Content-Type` 不符 | 400 |
+| `NotFormData` | 对非表单请求调用 `form_data`、`try_form` 或 `try_file` | 400 |
+| `SerdeJson` | JSON 格式错误，或成员缺失、类型不符 | 400 |
+| `PayloadTooLarge` | 请求体超过大小限制，或表单的 part 过多 | 413 |
+
+`ParseError` 还有其他变体，并且标记为 `#[non_exhaustive]`。客户端只会看到固定文本 `parse http data failed`，看不到细节。用 `?` 把它转换为 `salvo::Error` 后，所有变体都会变成 500，因此请直接返回 `ParseError`，或映射为自己的错误类型。
+
+## 整体解析为一个类型
+
+这些方法用 serde 反序列化请求的某一部分，返回 `ParseResult<T>`，即 `Result<T, ParseError>` 的别名：
+
+| 方法 | 读取来源 |
+| --- | --- |
+| `req.parse_params::<T>()` | 全部路径参数 |
+| `req.parse_queries::<T>()` | 查询字符串 |
+| `req.parse_headers::<T>()` | Header |
+| `req.parse_cookies::<T>()` | Cookie |
+| `req.parse_json::<T>().await` | 请求体；`Content-Type` 必须是 `application/json` 或 `application/*+json` |
+| `req.parse_form::<T>().await` | 请求体；URL 编码或 multipart |
+| `req.parse_body::<T>().await` | JSON 或表单，由 `Content-Type` 决定 |
+| `req.extract::<T>(depot).await` | 多个来源，见[提取器](/guide/concepts/extractors) |
+
+`parse_json` 把空请求体当作 JSON `null`，所以 `parse_json::<Option<T>>()` 可以接受空请求体。`parse_body` 则会拒绝。
+
+## 读取原始请求体
+
+`payload()` 返回请求体的字节，不限类型：
 
 ```rust
-#[derive(Serialize, Deserialize, Extractible, Debug)]
-#[salvo(extract(default_source(from = "body")))]
-struct GoodMan<'a> {
-    #[salvo(extract(source(from = "param")))]
-    id: i64,
-    #[salvo(extract(source(from = "query")))]
-    username: &'a str,
-    first_name: String,
-    last_name: String,
-    lovers: Vec<String>,
-    /// 这个 nested 字段完全是从 Request 重新解析.
-    #[salvo(extract(flatten))]
-    nested: Nested<'a>,
-}
-
-#[derive(Serialize, Deserialize, Extractible, Debug)]
-#[salvo(extract(default_source(from = "body")))]
-struct Nested<'a> {
-    #[salvo(extract(source(from = "param")))]
-    id: i64,
-    #[salvo(extract(source(from = "query")))]
-    username: &'a str,
-    first_name: String,
-    last_name: String,
-    #[salvo(extract(rename = "lovers"))]
-    #[serde(default)]
-    pets: Vec<String>,
-}
+let body: &[u8] = req.payload().await?;
+let size = body.len();
 ```
 
-具体实例参见: [extract-nested](https://github.com/salvo-rs/salvo/blob/main/examples/extract-nested/src/main.rs).
-
-### `#[salvo(extract(flatten))]` VS `#[serde(flatten)]`
-
-要展平一个可提取的子结构体，请使用 `#[salvo(extract(flatten))]`。它的字段会从与父结构体相同的请求来源中提取，因此甚至可以与父结构体有同名字段。
-
-`#[derive(Extractible)]` 结构体的字段上**不支持** `#[serde(flatten)]`：后者会触发 serde 自己的展平逻辑，与 Salvo 的提取机制冲突，过去会在请求时表现为令人困惑的 “missing field” 错误。现在 Salvo 会在**编译期**直接报错，并提示改用 `#[salvo(extract(flatten))]`。
-
-### `#[salvo(extract(source(parse)))]`
-
-实际上还可以给 `source` 添加一个 `parse` 的参数指定特定的解析方式. 如果不指定这个参数，解析会根据 `Request` 的信息决定 `Body` 部分的解析方式，如果是 `Form` 表单，则按照 `MuiltMap` 的方式解析，如果是 json 的 payload, 则按 json 格式解析. 一般情况下不需要指定这个参数, 极个别情况下, 指定这个参数可以实现一些特殊功能.
+处理很大的请求体又不想全部放进内存时，可以从 `body_mut()` 逐帧读取。读取前先调用 `limit_body`，数据流超过指定字节数就会中止：
 
 ```rust
-#[tokio::test]
-async fn test_de_request_with_form_json_str() {
-    #[derive(Deserialize, Eq, PartialEq, Debug)]
-    struct User<'a> {
-        name: &'a str,
-        age: usize,
+use futures_util::StreamExt;
+
+req.limit_body(100 * 1024 * 1024);
+let mut size = 0;
+while let Some(frame) = req.body_mut().next().await {
+    if let Ok(chunk) = frame?.into_data() {
+        size += chunk.len();
     }
-    #[derive(Deserialize, Extractible, Eq, PartialEq, Debug)]
-    #[salvo(extract(default_source(from = "body", parse = "json")))]
-    struct RequestData<'a> {
-        #[salvo(extract(source(from = "param")))]
-        p2: &'a str,
-        user: User<'a>,
-    }
-    let mut req = TestClient::get("http://127.0.0.1:8698/test/1234/param2v")
-        .raw_form(r#"user={"name": "chris", "age": 20}"#)
-        .build();
-    req.params.insert("p2".into(), "921".into());
-    let mut depot = Depot::new();
-    let data: RequestData = req.extract(&mut depot).await.unwrap();
-    assert_eq!(
-        data,
-        RequestData {
-            p2: "921",
-            user: User { name: "chris", age: 20 }
-        }
-    );
 }
 ```
 
-比如这里实际请求发来的是 Form，但是某个字段的值是一段 json 的文本，这时候可以通过指定 `parse`，按 json 格式解析这个字符串. 
+这段代码需要依赖 `futures-util = "0.3"`。
 
-## 部分api一览，最新最详细的情参考creates api文档
-# Request 结构体方法概览
+## 限制请求体大小
 
-| 类别 | 方法 | 描述 |
-|------|------|------|
-| **请求信息** | `uri()/uri_mut()/set_uri()` | URI 操作 |
-| | `method()/method_mut()` | HTTP 方法操作 |
-| | `version()/version_mut()` | HTTP 版本操作 |
-| | `scheme()/scheme_mut()` | 协议方案操作 |
-| | `remote_addr()/local_addr()` | 地址信息 |
-| **请求头** | `headers()/headers_mut()` | 获取全部请求头 |
-| | `header<T>()/try_header<T>()` | 获取并解析特定头 |
-| | `add_header()` | 添加请求头 |
-| | `content_type()/accept()` | 获取内容类型/接受类型 |
-| **参数处理** | `params()/param<T>()` | 路径参数操作 |
-| | `queries()/query<T>()` | 查询参数操作 |
-| | `form<T>()/form_or_query<T>()` | 表单数据操作 |
-| **请求体** | `body()/body_mut()` | 获取请求体 |
-| | `replace_body()/take_body()` | 修改/提取请求体 |
-| | `payload()/payload_with_max_size()` | 获取原始数据 |
-| **文件处理** | `file()/files()/all_files()` | 获取上传文件 |
-| | `first_file()` | 获取第一个文件 |
-| **数据解析** | `extract<T>()` | 统一数据提取 |
-| | `parse_json<T>()/parse_form<T>()` | 解析 JSON/表单 |
-| | `parse_body<T>()` | 智能解析请求体 |
-| | `parse_params<T>()/parse_queries<T>()` | 解析参数/查询 |
-| **特殊功能** | `cookies()/cookie()` | Cookie 操作 (需 cookie feature) |
-| | `extensions()/extensions_mut()` | 扩展数据存储 |
-| | `set_secure_max_size()` | 设置安全大小限制 |
+默认最多读取 64 KiB（65,536 字节）的请求体。这个限制对 `payload`、JSON、表单和文件上传都有效，超过时返回 `ParseError::PayloadTooLarge`。以下设置按顺序取第一个生效的：
+
+1. `payload_with_max_size`、`form_data_max_size`、`parse_json_with_max_size` 和 `parse_body_with_max_size` 只对本次调用有效。
+2. 把 `SecureMaxSize` 用作中间件，或调用 `req.set_secure_max_size(bytes)`、`req.limit_body(bytes)`，对当前请求有效。
+3. `set_global_secure_max_size` 修改整个进程的默认值。
+
+```rust
+use salvo::http::request::{SecureMaxSize, set_global_secure_max_size};
+
+set_global_secure_max_size(256 * 1024);
+
+let router = Router::with_path("upload")
+    .hoop(SecureMaxSize::new(20 * 1024 * 1024))
+    .post(upload);
+```
+
+`SecureMaxSize` 只记录上限，供那些替你读取请求体的方法使用，对从 `body_mut()` 读取的帧不起作用。如果要在 Handler 运行之前就按 `Content-Length` 拒绝请求，请用[请求体大小限制](/guide/features/size-limiter)。
+
+multipart 表单还限制 part 数量（128）和文件数量（32），超过时同样返回 413。可以用 `FormLimits` 修改，既能当作中间件，也能传给 `req.set_form_limits`：
+
+```rust
+use salvo::http::form::FormLimits;
+
+let router = Router::with_path("upload")
+    .hoop(FormLimits::new().max_parts(200).max_files(100))
+    .post(upload);
+```
+
+## 多次读取请求体
+
+网络数据流只能读取一次，但读到的内容会保留，之后的调用仍然可用：
+
+- `payload()` 缓存字节。JSON 和 URL 编码表单都从这份缓存解析，所以中间件解析过请求体之后，Handler 还可以再解析一次。
+- `form_data()` 缓存解析出的字段和文件。multipart 表单直接从数据流解析，之后再调用 `payload()` 会失败。两者都需要时先调用 `payload()`，此时文件内容也会留在内存中。
+- 请求体超过限制或连接中断后，后续调用同样返回错误。
+- `take_body()` 和 `body_mut()` 会清除缓存。调用过 `payload()` 之后数据流是空的；要把请求体转交出去（例如转给代理），请用 `take_body_for_forwarding()`，它会返回缓存的字节。
+
+## 请求元数据
+
+| 方法 | 返回值 |
+| --- | --- |
+| `method()`、`uri()`、`version()` | 请求行信息，类型来自 `http` crate |
+| `scheme()` | `http` 或 `https`，由 Listener 决定，忽略转发 Header |
+| `matched_path()` | 匹配到的路由模式，例如 `users/{id}` |
+| `params()`、`queries()`、`headers()`、`cookies()` | 该类别的全部值 |
+| `content_type()` | `Option<Mime>` |
+| `accept()`、`first_accept()` | `Accept` 中的媒体类型，保持发送顺序，不按 `q` 排序 |
+| `remote_addr()`、`local_addr()` | `&SocketAddr`，Salvo 定义的枚举，包含 IPv4、IPv6、Unix socket 和未知 |
+| `extensions()`、`extensions_mut()` | 附加在请求上的带类型的值；自己的数据请放进 [Depot](/guide/concepts/depot) |
+
+```rust
+let ip = req.remote_addr().ip();
+let wants_json = req.accept().iter().any(|mime| mime.subtype() == "json");
+```
+
+`remote_addr()` 是连接对端的地址，在反向代理之后得到的是代理的地址。客户端可以自己发送 `X-Forwarded-For`，所以只有当所有请求都经过会设置该 Header 的代理时，才能读取它。
+
+## 相关内容
+
+- [提取器](/guide/concepts/extractors)
+- [上传文件](/guide/topics/upload-file)
+- [请求体大小限制](/guide/features/size-limiter)
+- [Handler](/guide/concepts/handler)
+- [示例：extract-data](https://github.com/salvo-rs/salvo/tree/v2.0.0-rc.3/examples/extract-data)

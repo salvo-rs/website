@@ -1,10 +1,9 @@
 [
   "index",
   "quick-start",
-  {
-    "type": "divider",
-    "dashed": false
-  },
+  "cheatsheet",
+  "cargo-features",
+  "ai",
   {
     "type": "dir",
     "name": "concepts",
@@ -15,26 +14,16 @@
   {
     "type": "dir",
     "name": "topics",
-    "label": "专题探讨",
+    "label": "实践",
     "collapsible": true,
     "collapsed": false
   },
   {
     "type": "dir",
     "name": "features",
-    "label": "功能大全",
+    "label": "功能",
     "collapsible": true,
     "collapsed": false
   },
-  {
-    "type": "dir",
-    "name": "ecology",
-    "label": "生态系统",
-    "collapsible": true,
-    "collapsed": false
-  },
-  {
-    "type": "divider",
-    "dashed": false
-  }
+  "ecosystem"
 ]
